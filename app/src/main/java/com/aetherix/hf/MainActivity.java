@@ -415,7 +415,21 @@ public class MainActivity extends Activity {
 
     private boolean downloadModelFile(String modelId, String filename) {
         // modelId/filename come from the HF API response: treat as untrusted.
-        String safeModelId = modelId.replaceAll("[^A-Za-z0-9._-]", "_");
+        // Model IDs are owner/repo paths: the '/' is load-bearing (HF
+        // resolve is /<owner>/<repo>/resolve/...). Sanitizing it to '_'
+        // (v0.3.1 hardening) produced .../bartowski_Qwen.../resolve/ -> 404.
+        // Validate shape instead: exactly one '/', safe charset per segment,
+        // no traversal. Display/destination keep a flattened copy below.
+        String[] idParts = modelId.split("/", -1);
+        if (idParts.length != 2
+                || !idParts[0].matches("[A-Za-z0-9._-]+")
+                || !idParts[1].matches("[A-Za-z0-9._-]+")
+                || idParts[0].equals(".") || idParts[0].equals("..")
+                || idParts[1].equals(".") || idParts[1].equals("..")) {
+            Toast.makeText(this, "Invalid model id from server", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        String safeModelId = modelId.replace('/', '_'); // filesystem-safe copy ONLY
         String safeFilename = filename.replace("\\", "/");
         int slash = safeFilename.lastIndexOf('/');
         if (slash >= 0) safeFilename = safeFilename.substring(slash + 1);
@@ -424,7 +438,7 @@ public class MainActivity extends Activity {
             return false;
         }
         filename = safeFilename;
-        String url = "https://huggingface.co/" + safeModelId + "/resolve/main/" + filename;
+        String url = "https://huggingface.co/" + modelId + "/resolve/main/" + filename;
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle("Downloading " + filename);
