@@ -1,6 +1,5 @@
 package com.aetherix.hf;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -36,35 +35,51 @@ final class TokenStore {
         String enc = prefs.getString(KEY_ENCRYPTED, null);
         if (enc != null && !enc.isEmpty()) {
             String plain = decrypt(enc);
-            if (plain != null) {
+            if (plain != null && !plain.isEmpty()) {
                 return plain;
             }
-            // Corrupt/undecryptable: fail closed, drop the value.
-            prefs.edit().remove(KEY_ENCRYPTED).remove(KEY_LEGACY).apply();
+            // Undecryptable (e.g. key rotated/lost, or ciphertext from a
+            // never-committed value). Do NOT wipe on a single transient
+            // failure: return empty but keep the stored value so a retry
+            // (or next launch, once Keystore settles) can still recover.
+            // Only explicit Clear / empty-save removes it.
             return "";
         }
         String legacy = prefs.getString(KEY_LEGACY, "");
         if (!TextUtils.isEmpty(legacy)) {
             save(prefs, legacy); // migrate to encrypted form
+            // Return the legacy value regardless of migration outcome so
+            // a first-launch race never reads as "no token".
             return legacy;
         }
         return "";
     }
 
-    static void save(SharedPreferences prefs, String token) {
+    /**
+     * Persist token. Returns true iff the value was written AND verified
+     * by an immediate decrypt round-trip. Uses commit() (synchronous) so
+     * the very next load() in the same millisecond cannot race the disk
+     * write — the cause of the observed first-try failure.
+     */
+    static boolean save(SharedPreferences prefs, String token) {
         if (TextUtils.isEmpty(token)) {
-            prefs.edit().remove(KEY_ENCRYPTED).remove(KEY_LEGACY).apply();
-            return;
+            prefs.edit().remove(KEY_ENCRYPTED).remove(KEY_LEGACY).commit();
+            return true;
         }
         String enc = encrypt(token);
-        SharedPreferences.Editor e = prefs.edit();
-        if (enc != null) {
-            e.putString(KEY_ENCRYPTED, enc).remove(KEY_LEGACY).apply();
-        } else {
-            // Keystore unavailable: keep the old behavior rather than
-            // silently discarding the user's token.
-            e.putString(KEY_LEGACY, token).remove(KEY_ENCRYPTED).apply();
+        if (enc == null) {
+            // Keystore encrypt failed: keep the old plaintext behavior
+            // rather than silently discarding the user's token.
+            boolean ok = prefs.edit()
+                    .putString(KEY_LEGACY, token).remove(KEY_ENCRYPTED).commit();
+            return ok;
         }
+        boolean ok = prefs.edit()
+                .putString(KEY_ENCRYPTED, enc).remove(KEY_LEGACY).commit();
+        if (!ok) return false;
+        // Verify-before-claim: decrypt what we just wrote.
+        String back = decrypt(prefs.getString(KEY_ENCRYPTED, enc));
+        return token.equals(back);
     }
 
     private static SecretKey getOrCreateKey() {
@@ -94,8 +109,12 @@ final class TokenStore {
             SecretKey key = getOrCreateKey();
             if (key == null) return null;
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, key);
-            byte[] iv = cipher.getIV();
+            // Explicit random IV (never rely on provider-generated IV
+            // length/availability on first use after key generation).
+            byte[] iv = new byte[GCM_IV_BYTES];
+            new java.security.SecureRandom().nextBytes(iv);
+            cipher.init(Cipher.ENCRYPT_MODE, key,
+                    new GCMParameterSpec(GCM_TAG_BITS, iv));
             byte[] ct = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
             byte[] packed = new byte[iv.length + ct.length];
             System.arraycopy(iv, 0, packed, 0, iv.length);

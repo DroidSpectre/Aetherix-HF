@@ -673,12 +673,12 @@ public class MainActivity extends Activity {
                             Toast.LENGTH_SHORT).show();
                     return;
                 }
-                TokenStore.save(prefs, token);
-                // Re-read through the store so in-memory state always matches
-                // what is actually persisted (encrypted round-trip proof).
-                hfToken = TokenStore.load(prefs);
+                // save() commits synchronously and verifies by decrypting
+                // what it just wrote; only then do we trust hfToken.
+                boolean saved = TokenStore.save(prefs, token);
+                hfToken = saved ? token : "";
                 Toast.makeText(MainActivity.this,
-                        TextUtils.isEmpty(hfToken) ? "Token save failed" : "Token saved",
+                        saved ? "Token saved" : "Token save failed — try again",
                         Toast.LENGTH_SHORT).show();
             }
         });
