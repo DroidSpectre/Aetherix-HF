@@ -14,7 +14,12 @@
         <item name="android:editTextColor">@color/hf_text_primary</item>
         <item name="android:editTextBackground">@drawable/editbox_background</item>
     </style>
+    <!-- Explicit yellow bar background: framework ActionBar defaults to
+         colorPrimary, but a bare Widget.Material.ActionBar parent can
+         resolve transparent/dark in night mode (black-on-black bug).
+         Pin the background so dark title/gear always sit on yellow. -->
     <style name="HfActionBar" parent="@android:style/Widget.Material.ActionBar">
+        <item name="android:background">@color/hf_yellow</item>
         <item name="android:titleTextStyle">@style/HfActionBarTitle</item>
     </style>
     <style name="HfActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
