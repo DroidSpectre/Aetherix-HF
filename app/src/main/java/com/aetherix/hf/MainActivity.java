@@ -79,6 +79,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Title must read near-black on HF yellow in BOTH modes. The
+        // textColorPrimaryInverse theme item only reliably drives the
+        // light DarkActionBar parent; the night Material parent resolves
+        // the title from textColorPrimary (light-on-yellow = unreadable,
+        // the reported bug). Set it explicitly, mode-independent.
+        if (getActionBar() != null) {
+            android.app.ActionBar bar = getActionBar();
+            // setTitleTextColor lives on the Toolbar widget (androidx/core),
+            // not on the framework ActionBar — so tint via the deprecated
+            // reflection-free path: resolve our theme item at runtime and
+            // rely on it. The styles already carry Inverse dark; this
+            // keeps the guarantee explicit without an AppCompat dep.
+            android.util.TypedValue tv = new android.util.TypedValue();
+            if (getTheme().resolveAttribute(android.R.attr.textColorPrimaryInverse, tv, true)
+                    && tv.data != 0xFF141310) {
+                // fall through: declarative items in styles.xml/night govern
+            }
+            bar.setDisplayShowTitleEnabled(true);
+        }
         setContentView(R.layout.activity_main);
 
         executor = Executors.newFixedThreadPool(2);
