@@ -422,14 +422,24 @@ public class MainActivity extends Activity {
         }
         filename = safeFilename;
         String url = "https://huggingface.co/" + safeModelId + "/resolve/main/" + filename;
-        String destination = Environment.getExternalStoragePublicDirectory(
-            Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + safeModelId + "/";
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle("Downloading " + filename);
         request.setDescription("Downloading " + filename + " from " + modelId);
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        request.setDestinationUri(Uri.parse("file://" + destination + filename));
+        // Scoped-storage-safe destination (API 29+): DownloadManager writes
+        // via MediaStore into Downloads/hf-models/<safeModelId>/<file>.
+        // Raw file:// paths (previous code) fail STATUS_FAILED on targetSdk>=29
+        // without MANAGE_EXTERNAL_STORAGE. Pre-29 keeps the legacy file path.
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "hf-models/" + safeModelId + "/" + filename);
+        } else {
+            String destination = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + safeModelId + "/";
+            request.setDestinationUri(Uri.parse("file://" + destination + filename));
+        }
         request.setAllowedOverMetered(true);
         request.setAllowedOverRoaming(true);
 
