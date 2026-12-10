@@ -2,11 +2,11 @@
 
 **A Hugging Face model downloader for Android — browse, search, and download model files on-device.**
 
-Aetherix-HF is a small Android app for finding Hugging Face models and
-downloading chosen files straight to the phone. It works anonymously for
-public models, and optionally sends an `HF_TOKEN` for gated/authenticated
-resources. It extends the original `hf-downloader` concept with token
-support and a mobile-friendly UI.
+**For phone owners who want models on the phone:** Aetherix-HF finds
+Hugging Face models and downloads the files you pick — all shards,
+tokenizer, configs — straight to your Downloads folder. Public models
+work with no account or token; add an optional token only for gated
+models that require it.
 
 ![Version](https://img.shields.io/badge/version-0.3.12%2B15-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
@@ -27,7 +27,7 @@ Package: `com.aetherix.hf` · Version: `0.3.12` (`versionCode=15`)
 - Version: **0.3.12** (`versionCode=15`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
 - Download: GitHub Release `v0.3.12+15` — `Aetherix-HF-v0.3.12+15.apk` (SHA-256 `e73b80dd5859bdbba658f6cccb2cb9f2ce5855e6ee825b3e858761d0dc8b8862`) and `Aetherix-HF-v0.3.12+15-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
-- Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
+- Works on Android 5+ (API 21+) phones with internet; tested on current Samsung devices.
 
 > **Signer change:** `v0.3.12+15` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
@@ -51,7 +51,7 @@ Package: `com.aetherix.hf` · Version: `0.3.12` (`versionCode=15`)
 
 Requires internet. No account needed for public models.
 
-## Build
+## For developers: building from source
 
 Ported to the reusable no-Gradle pipeline (LatchKey `docs/build-pipeline/`):
 
