@@ -8,12 +8,12 @@ public models, and optionally sends an `HF_TOKEN` for gated/authenticated
 resources. It extends the original `hf-downloader` concept with token
 support and a mobile-friendly UI.
 
-![Version](https://img.shields.io/badge/version-0.3.9%2B12-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.3.10%2B13-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.3.9+12`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.9%2B12)
-> — download `Aetherix-HF-v0.3.9+12.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.3.10+13`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.10%2B13)
+> — download `Aetherix-HF-v0.3.10+13.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.3.9` (`versionCode=12`)
+Package: `com.aetherix.hf` · Version: `0.3.10` (`versionCode=13`)
 
 ## Why use it
 
@@ -24,12 +24,12 @@ Package: `com.aetherix.hf` · Version: `0.3.9` (`versionCode=12`)
 
 ## Status
 
-- Version: **0.3.9** (`versionCode=12`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.3.9+12` — `Aetherix-HF-v0.3.9+12.apk` (SHA-256 `0acc08c408238320ea54d2be689b68371be5b71412a2f03b526bc5e6e14b53d5`) and `Aetherix-HF-v0.3.9+12-source.tar.gz`
+- Version: **0.3.10** (`versionCode=13`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.3.10+13` — `Aetherix-HF-v0.3.10+13.apk` (SHA-256 `d2a9ef7fd6623d851735dbac7959ffa7fd82861fb7dbed779dac8a7be2edc8eb`) and `Aetherix-HF-v0.3.10+13-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
 
-> **Signer change:** `v0.3.9+12` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
+> **Signer change:** `v0.3.10+13` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
 ## What it does
 
@@ -40,7 +40,7 @@ Package: `com.aetherix.hf` · Version: `0.3.9` (`versionCode=12`)
 
 ## Install
 
-1. Download `Aetherix-HF-v0.3.9+12.apk` from the [v0.3.9+12 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.9%2B12) and verify:
+1. Download `Aetherix-HF-v0.3.10+13.apk` from the [v0.3.10+13 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.10%2B13) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.3.9+12.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.3.10+13.apk | head -n 3
 ```
 
 ## Components

@@ -15,6 +15,7 @@
         <item name="android:colorAccent">@color/hf_yellow</item>
         <item name="android:windowBackground">@color/hf_background</item>
         <item name="android:textColorPrimary">@color/hf_text_primary</item>
+        <item name="android:textColorPrimaryInverse">@color/hf_text_on_yellow</item>
         <item name="android:textColorSecondary">@color/hf_text_secondary</item>
         <item name="android:textColorHint">@color/hf_text_secondary</item>
         <item name="android:editTextColor">@color/hf_text_primary</item>

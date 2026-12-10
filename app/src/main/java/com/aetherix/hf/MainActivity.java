@@ -13,6 +13,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.Button;
@@ -62,7 +64,6 @@ public class MainActivity extends Activity {
 
     private EditText searchEdit;
     private Button searchButton;
-    private ImageButton settingsButton;
     private ListView modelsListView;
     private ProgressBar loadingProgress;
     private TextView statusText;
@@ -188,6 +189,21 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main_menu, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_settings) {
+            showSettingsDialog();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         if (executor != null && !executor.isShutdown()) {
@@ -198,7 +214,6 @@ public class MainActivity extends Activity {
     private void initializeViews() {
         searchEdit = findViewById(R.id.searchEdit);
         searchButton = findViewById(R.id.searchButton);
-        settingsButton = findViewById(R.id.settingsButton);
         modelsListView = findViewById(R.id.modelsListView);
         loadingProgress = findViewById(R.id.loadingProgress);
         statusText = findViewById(R.id.statusText);
@@ -210,15 +225,6 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     performSearch();
-                }
-            });
-        }
-
-        if (settingsButton != null) {
-            settingsButton.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    showSettingsDialog();
                 }
             });
         }
@@ -757,21 +763,33 @@ public class MainActivity extends Activity {
         tokenLabel.setTextColor(getThemeColor(android.R.attr.textColorSecondary));
         layout.addView(tokenLabel);
 
+        // Status line: tells the user whether a token is already saved so
+        // an empty field never reads as "key lost". The token itself is
+        // never displayed; only a masked hint (length + first/last chars
+        // suppressed entirely — just "set" + length) is safe to show.
+        final boolean hasToken = !TextUtils.isEmpty(hfToken);
+        TextView tokenStatus = new TextView(this);
+        tokenStatus.setTextSize(13);
+        tokenStatus.setTextColor(getThemeColor(android.R.attr.textColorSecondary));
+        tokenStatus.setText(hasToken
+                ? "Status: token saved (" + hfToken.length() + " chars) — leave blank to keep it."
+                : "Status: no token saved — paste one to enable gated models.");
+        layout.addView(tokenStatus);
+
         final EditText tokenInput = new EditText(this);
         tokenInput.setTextColor(getResources().getColor(R.color.hf_text_primary, getTheme()));
         tokenInput.setHintTextColor(getResources().getColor(R.color.hf_text_secondary, getTheme()));
-        tokenInput.setHint("hf_xxx... (optional, for higher rate limits)");
+        tokenInput.setHint(hasToken
+                ? "New token (leave blank to keep current)"
+                : "hf_xxx... (optional, for gated models / higher limits)");
         tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        // Deliberately NOT pre-filled: the stored token is never shown in UI.
-        // Save behavior: type a token + Save = replace it; Save with the
-        // field left empty = KEEP the existing token unchanged; use
-        // "Clear token" to remove it.
         layout.addView(tokenInput);
 
         builder.setView(layout);
 
-        builder.setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        builder.setPositiveButton(hasToken ? "Update token" : "Save token",
+                new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 String token = tokenInput.getText().toString().trim();
@@ -779,27 +797,29 @@ public class MainActivity extends Activity {
                     // Empty save KEEPS the existing token (field is never
                     // pre-filled, so empty must not mean "delete").
                     Toast.makeText(MainActivity.this,
-                            TextUtils.isEmpty(hfToken) ? "No token set" : "Token kept (unchanged)",
+                            hasToken ? "Token kept (unchanged)" : "No token set",
                             Toast.LENGTH_SHORT).show();
                     return;
                 }
                 // save() commits synchronously and verifies by decrypting
                 // what it just wrote; only then do we trust hfToken.
                 boolean saved = TokenStore.save(prefs, token);
-                hfToken = saved ? token : "";
+                hfToken = saved ? token : hfToken;
                 Toast.makeText(MainActivity.this,
-                        saved ? "Token saved" : "Token save failed — try again",
+                        saved ? "Token saved" : "Token save failed — old token kept, try again",
                         Toast.LENGTH_SHORT).show();
             }
         });
-        builder.setNeutralButton("Clear token", new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                TokenStore.save(prefs, "");
-                hfToken = "";
-                Toast.makeText(MainActivity.this, "Token cleared", Toast.LENGTH_SHORT).show();
-            }
-        });
+        if (hasToken) {
+            builder.setNeutralButton("Clear token", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    TokenStore.save(prefs, "");
+                    hfToken = "";
+                    Toast.makeText(MainActivity.this, "Token cleared", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
 
         builder.setNegativeButton("Cancel", null);
         builder.show();
