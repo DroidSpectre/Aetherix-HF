@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 15000;
     private static final String USER_AGENT = "HFModelDownloader/2.0 (Android; +https://github.com/DroidSpectre/hf-downloader)";
-    private static final String PREF_KEY_TOKEN = "hf_token";
 
     private static final String STATE_SEARCH_QUERY = "search_query";
     private static final String STATE_STATUS_TEXT = "status_text";
@@ -83,7 +82,7 @@ public class MainActivity extends Activity {
         executor = Executors.newFixedThreadPool(2);
         mainHandler = new Handler(Looper.getMainLooper());
         prefs = getPreferences(MODE_PRIVATE);
-        hfToken = prefs.getString(PREF_KEY_TOKEN, "");
+        hfToken = TokenStore.load(prefs);
 
         initializeViews();
         setupListeners();
@@ -411,9 +410,19 @@ public class MainActivity extends Activity {
     }
 
     private void downloadModelFile(String modelId, String filename) {
-        String url = "https://huggingface.co/" + modelId + "/resolve/main/" + filename;
+        // modelId/filename come from the HF API response: treat as untrusted.
+        String safeModelId = modelId.replaceAll("[^A-Za-z0-9._-]", "_");
+        String safeFilename = filename.replace("\\", "/");
+        int slash = safeFilename.lastIndexOf('/');
+        if (slash >= 0) safeFilename = safeFilename.substring(slash + 1);
+        if (safeFilename.isEmpty() || safeFilename.equals(".") || safeFilename.equals("..")) {
+            Toast.makeText(this, "Invalid filename from server", Toast.LENGTH_LONG).show();
+            return;
+        }
+        filename = safeFilename;
+        String url = "https://huggingface.co/" + safeModelId + "/resolve/main/" + filename;
         String destination = Environment.getExternalStoragePublicDirectory(
-            Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + modelId + "/";
+            Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + safeModelId + "/";
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle("Downloading " + filename);
@@ -427,6 +436,10 @@ public class MainActivity extends Activity {
             request.addRequestHeader("Authorization", "Bearer " + hfToken);
         }
 
+        if (!isAllowedHfUrl(url)) {
+            Toast.makeText(this, "Refusing non-HuggingFace URL", Toast.LENGTH_LONG).show();
+            return;
+        }
         DownloadManager downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
         if (downloadManager != null) {
             downloadManager.enqueue(request);
@@ -436,10 +449,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static boolean isAllowedHfUrl(String urlString) {
+        if (TextUtils.isEmpty(urlString)) return false;
+        try {
+            java.net.URL u = new java.net.URL(urlString);
+            return "https".equalsIgnoreCase(u.getProtocol())
+                    && "huggingface.co".equalsIgnoreCase(u.getHost());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private ApiResponse makeApiRequest(String urlString, String method, String body) {
         ApiResponse response = new ApiResponse();
         HttpURLConnection connection = null;
 
+        if (!isAllowedHfUrl(urlString)) {
+            response.statusCode = 400;
+            response.body = "";
+            return response;
+        }
         try {
             URL url = new URL(urlString);
             connection = (HttpURLConnection) url.openConnection();
@@ -588,12 +617,14 @@ public class MainActivity extends Activity {
         layout.addView(tokenLabel);
 
         final EditText tokenInput = new EditText(this);
+        tokenInput.setTextColor(getResources().getColor(R.color.hf_text_primary, getTheme()));
+        tokenInput.setHintTextColor(getResources().getColor(R.color.hf_text_secondary, getTheme()));
         tokenInput.setHint("hf_xxx... (optional, for higher rate limits)");
         tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        if (!TextUtils.isEmpty(hfToken)) {
-            tokenInput.setText(hfToken);
-        }
+        // Deliberately NOT pre-filled: the stored token is never shown in UI.
+        // Leave empty to keep it; type a new value to replace; clear via the
+        // empty-save path below (type a single space then Save) or reinstall.
         layout.addView(tokenInput);
 
         builder.setView(layout);
@@ -602,7 +633,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 String token = tokenInput.getText().toString().trim();
-                prefs.edit().putString(PREF_KEY_TOKEN, token).apply();
+                TokenStore.save(prefs, token);
                 hfToken = token;
                 Toast.makeText(MainActivity.this,
                         TextUtils.isEmpty(token) ? "Token cleared" : "Token saved",

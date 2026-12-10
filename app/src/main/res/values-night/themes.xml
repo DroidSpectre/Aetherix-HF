@@ -1,6 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Night variant of Theme.App. Parent MUST stay a dark Material theme
+         (was android:Theme.Material = dark, correct) AND carry the same
+         text/background items as styles.xml: previously this file only set
+         colorPrimary, so in night mode windowBackground/textColorPrimary
+         fell back to platform defaults (near-black background, light text
+         was fine) while the INVALID light editbox_background kept its pale
+         fill — dark text on pale box in night mode looked washed/unreadable
+         when combined with hint color. Mirror styles.xml items here with
+         night colors so EditText + dialogs stay legible. -->
     <style name="Theme.App" parent="android:Theme.Material">
-        <item name="android:colorPrimary">@color/primary</item>
+        <item name="android:colorPrimary">@color/hf_yellow</item>
+        <item name="android:colorPrimaryDark">@color/hf_yellow_dark</item>
+        <item name="android:colorAccent">@color/hf_yellow</item>
+        <item name="android:windowBackground">@color/hf_background</item>
+        <item name="android:textColorPrimary">@color/hf_text_primary</item>
+        <item name="android:textColorSecondary">@color/hf_text_secondary</item>
+        <item name="android:textColorHint">@color/hf_text_secondary</item>
+        <item name="android:editTextColor">@color/hf_text_primary</item>
+        <item name="android:editTextBackground">@drawable/editbox_background_night</item>
     </style>
 </resources>

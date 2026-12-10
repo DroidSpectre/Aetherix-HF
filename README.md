@@ -8,12 +8,12 @@ public models, and optionally sends an `HF_TOKEN` for gated/authenticated
 resources. It extends the original `hf-downloader` concept with token
 support and a mobile-friendly UI.
 
-![Version](https://img.shields.io/badge/version-0.3.0%2B3-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.3.1%2B4-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.3.0+3`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.0%2B3)
-> — download `Aetherix-HF-v0.3.0+3.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.3.1+4`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.1%2B4)
+> — download `Aetherix-HF-v0.3.1+4.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.3.0` (`versionCode=3`)
+Package: `com.aetherix.hf` · Version: `0.3.1` (`versionCode=4`)
 
 ## Why use it
 
@@ -24,12 +24,12 @@ Package: `com.aetherix.hf` · Version: `0.3.0` (`versionCode=3`)
 
 ## Status
 
-- Version: **0.3.0** (`versionCode=3`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.3.0+3` — `Aetherix-HF-v0.3.0+3.apk` (SHA-256 `f21c76d40bccebb677c38d62848df6d733ca96bb292056d6f874102c8ac58a3e`) and `Aetherix-HF-v0.3.0+3-source.tar.gz`
+- Version: **0.3.1** (`versionCode=4`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.3.1+4` — `Aetherix-HF-v0.3.1+4.apk` (SHA-256 `6f840f5ddc2fb5ec9c13ddfbbc574b197d060a7a525e631409942335e106240a`) and `Aetherix-HF-v0.3.1+4-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
 
-> **Signer change:** `v0.3.0+3` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
+> **Signer change:** `v0.3.1+4` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
 ## What it does
 
@@ -40,7 +40,7 @@ Package: `com.aetherix.hf` · Version: `0.3.0` (`versionCode=3`)
 
 ## Install
 
-1. Download `Aetherix-HF-v0.3.0+3.apk` from the [v0.3.0+3 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.0%2B3) and verify:
+1. Download `Aetherix-HF-v0.3.1+4.apk` from the [v0.3.1+4 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.1%2B4) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.3.0+3.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.3.1+4.apk | head -n 3
 ```
 
 ## Components
@@ -87,7 +87,7 @@ aapt2 dump badging Aetherix-HF-v0.3.0+3.apk | head -n 3
 ## Security model
 
 - Token-optional design: anonymous by default; `Bearer` header only when you set a token.
-- Token at rest in app-private prefs (plaintext — see caveat above); cleared via Settings. No analytics, no third-party tracking, no server of our own — traffic goes only to `huggingface.co`.
+- Token at rest AES-256-GCM encrypted with an Android-Keystore key (`TokenStore`, legacy plaintext migrated on first read); never pre-filled in the Settings dialog. No analytics, no third-party tracking, no server of our own — traffic goes only to `huggingface.co` (URL allowlist + `usesCleartextTraffic=false`; `allowBackup=false`).
 - `allowBackup` defaults apply (check manifest before enabling backup of prefs); downloads land in shared storage via DownloadManager.
 - Debug-key signing for manual installs; use a dedicated release key before wider distribution.
 
