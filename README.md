@@ -8,12 +8,12 @@ public models, and optionally sends an `HF_TOKEN` for gated/authenticated
 resources. It extends the original `hf-downloader` concept with token
 support and a mobile-friendly UI.
 
-![Version](https://img.shields.io/badge/version-0.3.2%2B5-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.3.3%2B6-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.3.2+5`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.2%2B5)
-> — download `Aetherix-HF-v0.3.2+5.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.3.3+6`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.3%2B6)
+> — download `Aetherix-HF-v0.3.3+6.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.3.2` (`versionCode=5`)
+Package: `com.aetherix.hf` · Version: `0.3.3` (`versionCode=6`)
 
 ## Why use it
 
@@ -24,23 +24,23 @@ Package: `com.aetherix.hf` · Version: `0.3.2` (`versionCode=5`)
 
 ## Status
 
-- Version: **0.3.2** (`versionCode=5`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.3.2+5` — `Aetherix-HF-v0.3.2+5.apk` (SHA-256 `7d2b9873db51a2de3ee99c6bc6808c6b5991f748d375d112d4be1e55a16366b6`) and `Aetherix-HF-v0.3.2+5-source.tar.gz`
+- Version: **0.3.3** (`versionCode=6`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.3.3+6` — `Aetherix-HF-v0.3.3+6.apk` (SHA-256 `97655b82492cb1194e4fc82024adfe9fcf253f54eba40228ce5d9611c35e0e78`) and `Aetherix-HF-v0.3.3+6-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
 
-> **Signer change:** `v0.3.2+5` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
+> **Signer change:** `v0.3.3+6` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
 ## What it does
 
 - Searches `huggingface.co/api/models?search=…` and lists results (`MainActivity` + `ModelsAdapter`).
 - Opens a model (`/api/models/<id>?blobs=true`): shows files/sizes; gated/private models prompt for a token.
 - Downloads via `DownloadManager` to shared storage; the optional token is sent as `Authorization: Bearer …` on API and resolve/download requests.
-- Settings dialog stores the token in app-private `SharedPreferences` (`hf_token`). **Token storage caveat:** it is plaintext at rest (app-private sandbox only — no root/other-app access, but not Keystore-encrypted). Clear it in Settings when done; LatchKey-style Keystore wrapping is a possible future hardening. Never share a token with anyone, and never enter one you did not create for this app.
+- Settings dialog stores the token AES-256-GCM-encrypted via `TokenStore` (Android Keystore), never displayed after saving; empty Save keeps it, **Clear token** removes it. **Token storage caveat:** it is plaintext at rest (app-private sandbox only — no root/other-app access, but not Keystore-encrypted). Clear it in Settings when done; LatchKey-style Keystore wrapping is a possible future hardening. Never share a token with anyone, and never enter one you did not create for this app.
 
 ## Install
 
-1. Download `Aetherix-HF-v0.3.2+5.apk` from the [v0.3.2+5 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.2%2B5) and verify:
+1. Download `Aetherix-HF-v0.3.3+6.apk` from the [v0.3.3+6 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.3%2B6) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.3.2+5.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.3.3+6.apk | head -n 3
 ```
 
 ## Components

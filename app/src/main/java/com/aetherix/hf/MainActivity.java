@@ -576,7 +576,15 @@ public class MainActivity extends Activity {
             items[i] = files.get(i).toString();
         }
 
-        builder.setMultiChoiceItems(items, checked, null);
+        builder.setMultiChoiceItems(items, checked,
+                new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which, boolean isChecked) {
+                        if (which >= 0 && which < checked.length) {
+                            checked[which] = isChecked;
+                        }
+                    }
+                });
         builder.setPositiveButton("Download selected", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
@@ -646,8 +654,9 @@ public class MainActivity extends Activity {
         tokenInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         // Deliberately NOT pre-filled: the stored token is never shown in UI.
-        // Leave empty to keep it; type a new value to replace; clear via the
-        // empty-save path below (type a single space then Save) or reinstall.
+        // Save behavior: type a token + Save = replace it; Save with the
+        // field left empty = KEEP the existing token unchanged; use
+        // "Clear token" to remove it.
         layout.addView(tokenInput);
 
         builder.setView(layout);
@@ -656,11 +665,29 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 String token = tokenInput.getText().toString().trim();
+                if (TextUtils.isEmpty(token)) {
+                    // Empty save KEEPS the existing token (field is never
+                    // pre-filled, so empty must not mean "delete").
+                    Toast.makeText(MainActivity.this,
+                            TextUtils.isEmpty(hfToken) ? "No token set" : "Token kept (unchanged)",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 TokenStore.save(prefs, token);
-                hfToken = token;
+                // Re-read through the store so in-memory state always matches
+                // what is actually persisted (encrypted round-trip proof).
+                hfToken = TokenStore.load(prefs);
                 Toast.makeText(MainActivity.this,
-                        TextUtils.isEmpty(token) ? "Token cleared" : "Token saved",
+                        TextUtils.isEmpty(hfToken) ? "Token save failed" : "Token saved",
                         Toast.LENGTH_SHORT).show();
+            }
+        });
+        builder.setNeutralButton("Clear token", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                TokenStore.save(prefs, "");
+                hfToken = "";
+                Toast.makeText(MainActivity.this, "Token cleared", Toast.LENGTH_SHORT).show();
             }
         });
 
