@@ -8,5 +8,8 @@
         <item name="android:windowBackground">@color/hf_background</item>
         <item name="android:textColorPrimary">@color/hf_text_primary</item>
         <item name="android:textColorSecondary">@color/hf_text_secondary</item>
+        <item name="android:textColorHint">@color/hf_text_secondary</item>
+        <item name="android:editTextColor">@color/hf_text_primary</item>
+        <item name="android:editTextBackground">@drawable/editbox_background</item>
     </style>
 </resources>

@@ -18,6 +18,6 @@
         <item name="android:textColorSecondary">@color/hf_text_secondary</item>
         <item name="android:textColorHint">@color/hf_text_secondary</item>
         <item name="android:editTextColor">@color/hf_text_primary</item>
-        <item name="android:editTextBackground">@drawable/editbox_background_night</item>
+        <item name="android:editTextBackground">@drawable/editbox_background</item>
     </style>
 </resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soft light-mode EditText field (replaces pale @android editbox_background,
+     which rendered near-white and glared in both modes). Night variant lives
+     in values-night via the same @drawable/editbox_background name? No:
+     Android resolves drawables by qualifier, so night uses the -night file
+     below; light uses this file. Both reference hf_field_* colors. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/hf_field_focused" />
+            <stroke android:width="2dp" android:color="@color/hf_yellow_dark" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/hf_field_background" />
+            <stroke android:width="1dp" android:color="@color/hf_divider" />
+            <corners android:radius="6dp" />
+        </shape>
+    </item>
+</selector>

@@ -48,7 +48,7 @@
             android:inputType="text"
             android:imeOptions="actionSearch"
             android:padding="12dp"
-            android:background="@android:drawable/editbox_background"
+            android:background="@drawable/editbox_background"
             android:textColor="@color/hf_text_primary"
             android:textColorHint="@color/hf_text_secondary" />
 

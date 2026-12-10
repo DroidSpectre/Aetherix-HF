@@ -4,16 +4,18 @@
     <color name="hf_yellow_dark">#F0C200</color>
     <color name="hf_yellow_light">#FFECB3</color>
     <color name="hf_text_on_yellow">#1A1A1A</color>
-    <color name="hf_background">#FAFAFA</color>
-    <color name="hf_card_background">#FFFFFF</color>
-    <color name="hf_text_primary">#212121</color>
-    <color name="hf_text_secondary">#757575</color>
-    <color name="hf_divider">#E0E0E0</color>
-    <color name="hf_badge_text">#FFFFFF</color>
+    <color name="hf_background">#F1EFE9</color>
+    <color name="hf_card_background">#FDFBF7</color>
+    <color name="hf_text_primary">#2B2B28</color>
+    <color name="hf_text_secondary">#6F6A5E</color>
+    <color name="hf_divider">#DDD8CC</color>
+    <color name="hf_badge_text">#FDFBF7</color>
     <color name="primary">#FFD21E</color>
     <color name="primaryDark">#F0C200</color>
     <color name="accent">#FFD21E</color>
 
     <!-- Launcher icon background -->
     <color name="ic_launcher_background">#FFD21E</color>
+    <color name="hf_field_background">#E8E4D8</color>
+    <color name="hf_field_focused">#EFEAD9</color>
 </resources>
