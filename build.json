@@ -21,7 +21,7 @@
   "signing": {
     "keystore": "aetherix-hf.keystore",
     "alias": "aetherix-hf",
-    "storePass": "aetherixhf",
+    "storePass": "",
     "keyPass": ""
   },
   "publish": {
