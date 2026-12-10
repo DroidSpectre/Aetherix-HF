@@ -429,7 +429,13 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Invalid model id from server", Toast.LENGTH_LONG).show();
             return false;
         }
-        String safeModelId = modelId.replace('/', '_'); // filesystem-safe copy ONLY
+        // Destination keeps the nested owner/repo shape
+        // (hf-models/<owner>/<repo>/<file>) — both segments already
+        // validated to [A-Za-z0-9._-] above, so no traversal is possible.
+        // The flat safeModelId (owner_repo) is kept only as a display hint.
+        String owner = idParts[0];
+        String repo = idParts[1];
+        String safeModelId = owner + "_" + repo;
         String safeFilename = filename.replace("\\", "/");
         int slash = safeFilename.lastIndexOf('/');
         if (slash >= 0) safeFilename = safeFilename.substring(slash + 1);
@@ -445,16 +451,16 @@ public class MainActivity extends Activity {
         request.setDescription("Downloading " + filename + " from " + modelId);
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         // Scoped-storage-safe destination (API 29+): DownloadManager writes
-        // via MediaStore into Downloads/hf-models/<safeModelId>/<file>.
+        // via MediaStore into Downloads/hf-models/<owner>/<repo>/<file>.
         // Raw file:// paths (previous code) fail STATUS_FAILED on targetSdk>=29
         // without MANAGE_EXTERNAL_STORAGE. Pre-29 keeps the legacy file path.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             request.setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS,
-                    "hf-models/" + safeModelId + "/" + filename);
+                    "hf-models/" + owner + "/" + repo + "/" + filename);
         } else {
             String destination = Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + safeModelId + "/";
+                    Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + owner + "/" + repo + "/";
             request.setDestinationUri(Uri.parse("file://" + destination + filename));
         }
         request.setAllowedOverMetered(true);
