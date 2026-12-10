@@ -84,6 +84,9 @@ public class MainActivity extends Activity {
         mainHandler = new Handler(Looper.getMainLooper());
         prefs = getPreferences(MODE_PRIVATE);
         hfToken = TokenStore.load(prefs);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 42);
+        }
 
         initializeViews();
         setupListeners();
@@ -443,8 +446,9 @@ public class MainActivity extends Activity {
         request.setAllowedOverMetered(true);
         request.setAllowedOverRoaming(true);
 
-        if (!TextUtils.isEmpty(hfToken)) {
-            request.addRequestHeader("Authorization", "Bearer " + hfToken);
+        String bearer = sanitizeBearer(hfToken);
+        if (!TextUtils.isEmpty(bearer)) {
+            request.addRequestHeader("Authorization", "Bearer " + bearer);
         }
 
         if (!isAllowedHfUrl(url)) {
@@ -452,13 +456,24 @@ public class MainActivity extends Activity {
             return false;
         }
         DownloadManager downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-        if (downloadManager != null) {
-            downloadManager.enqueue(request);
-            return true;
-        } else {
+        if (downloadManager == null) {
             Toast.makeText(this, "Download service unavailable", Toast.LENGTH_LONG).show();
             return false;
         }
+        long downloadId;
+        try {
+            downloadId = downloadManager.enqueue(request);
+        } catch (Exception e) {
+            // Header validation and destination errors surface here
+            // (IllegalArgumentException / SecurityException), NOT silently.
+            Toast.makeText(this, "Enqueue failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
+        }
+        // Instrument the boundary: poll status and surface the real reason
+        // instead of a silent STATUS_FAILED. Polls every 2s up to ~60s
+        // (condition-based waiting on the actual predicate, not a sleep).
+        pollDownloadStatus(downloadId, filename);
+        return true;
     }
 
     private static boolean isAllowedHfUrl(String urlString) {
@@ -469,6 +484,71 @@ public class MainActivity extends Activity {
                     && "huggingface.co".equalsIgnoreCase(u.getHost());
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    /** Strip paste artifacts (whitespace/newlines) that make
+     *  DownloadManager.addRequestHeader throw IllegalArgumentException. */
+    private static String sanitizeBearer(String token) {
+        if (token == null) return "";
+        return token.trim().replaceAll("\\s+", "");
+    }
+
+    private void pollDownloadStatus(final long downloadId, final String filename) {
+        final int[] attempts = {0};
+        final Runnable poll = new Runnable() {
+            @Override
+            public void run() {
+                attempts[0]++;
+                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                if (dm == null) return;
+                DownloadManager.Query q = new DownloadManager.Query();
+                q.setFilterById(downloadId);
+                android.database.Cursor c = null;
+                try {
+                    c = dm.query(q);
+                    if (c != null && c.moveToFirst()) {
+                        int statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                        int reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON);
+                        int status = statusIdx >= 0 ? c.getInt(statusIdx) : DownloadManager.STATUS_FAILED;
+                        int reason = reasonIdx >= 0 ? c.getInt(reasonIdx) : 0;
+                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                            statusText.setText("Downloaded " + filename + ".");
+                            return;
+                        }
+                        if (status == DownloadManager.STATUS_FAILED) {
+                            statusText.setText("Download failed (" + filename + "): "
+                                    + downloadReasonText(reason));
+                            Toast.makeText(MainActivity.this,
+                                    "Download failed: " + downloadReasonText(reason),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (c != null) c.close();
+                }
+                if (attempts[0] < 30) {
+                    mainHandler.postDelayed(this, 2000);
+                }
+            }
+        };
+        mainHandler.postDelayed(poll, 2000);
+    }
+
+    private static String downloadReasonText(int reason) {
+        switch (reason) {
+            case DownloadManager.ERROR_UNKNOWN: return "unknown error";
+            case DownloadManager.ERROR_FILE_ERROR: return "file error (destination?)";
+            case DownloadManager.ERROR_UNHANDLED_HTTP_CODE: return "HTTP error (check token/permissions)";
+            case DownloadManager.ERROR_HTTP_DATA_ERROR: return "HTTP data error";
+            case DownloadManager.ERROR_TOO_MANY_REDIRECTS: return "too many redirects";
+            case DownloadManager.ERROR_INSUFFICIENT_SPACE: return "insufficient space";
+            case DownloadManager.ERROR_DEVICE_NOT_FOUND: return "storage not found";
+            case DownloadManager.ERROR_FILE_ALREADY_EXISTS: return "file already exists";
+            case DownloadManager.ERROR_CANNOT_RESUME: return "cannot resume";
+            default: return "reason " + reason;
         }
     }
 
