@@ -1,8 +1,8 @@
 {
   "_comment": "Aetherix-HF via the reusable pipeline (LatchKey docs/build-pipeline/). module.toml remains the legacy CodeAssist config; build.json is the portable path. Version stamps in module.toml + AndroidManifest.xml must match versionName/versionCode here.",
   "root": ".",
-  "versionName": "0.3.1",
-  "versionCode": 4,
+  "versionName": "0.3.2",
+  "versionCode": 5,
   "app": {
     "name": "Aetherix-HF",
     "package": "com.aetherix.hf",

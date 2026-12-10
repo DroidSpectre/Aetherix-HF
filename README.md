@@ -8,28 +8,28 @@ public models, and optionally sends an `HF_TOKEN` for gated/authenticated
 resources. It extends the original `hf-downloader` concept with token
 support and a mobile-friendly UI.
 
-![Version](https://img.shields.io/badge/version-0.3.1%2B4-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.3.2%2B5-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.3.1+4`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.1%2B4)
-> — download `Aetherix-HF-v0.3.1+4.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.3.2+5`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.2%2B5)
+> — download `Aetherix-HF-v0.3.2+5.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.3.1` (`versionCode=4`)
+Package: `com.aetherix.hf` · Version: `0.3.2` (`versionCode=5`)
 
 ## Why use it
 
 - Search Hugging Face models by keyword; browse downloads, tags, pipeline, library, and last-modified metadata.
-- Inspect a model's files and download exactly the files you need (chunked via Android DownloadManager).
+- Inspect a model's files and download exactly the files you need — **multi-select** checkboxes enqueue many files at once (sharded models: every shard + config/tokenizer), via Android DownloadManager.
 - Works with **no token** for public models; paste an optional `HF_TOKEN` in Settings only for gated/authenticated access.
 - Single-activity, dependency-light app (one vendored `org.json` jar).
 
 ## Status
 
-- Version: **0.3.1** (`versionCode=4`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.3.1+4` — `Aetherix-HF-v0.3.1+4.apk` (SHA-256 `6f840f5ddc2fb5ec9c13ddfbbc574b197d060a7a525e631409942335e106240a`) and `Aetherix-HF-v0.3.1+4-source.tar.gz`
+- Version: **0.3.2** (`versionCode=5`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.3.2+5` — `Aetherix-HF-v0.3.2+5.apk` (SHA-256 `7d2b9873db51a2de3ee99c6bc6808c6b5991f748d375d112d4be1e55a16366b6`) and `Aetherix-HF-v0.3.2+5-source.tar.gz`
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
 
-> **Signer change:** `v0.3.1+4` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
+> **Signer change:** `v0.3.2+5` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
 ## What it does
 
@@ -40,7 +40,7 @@ Package: `com.aetherix.hf` · Version: `0.3.1` (`versionCode=4`)
 
 ## Install
 
-1. Download `Aetherix-HF-v0.3.1+4.apk` from the [v0.3.1+4 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.1%2B4) and verify:
+1. Download `Aetherix-HF-v0.3.2+5.apk` from the [v0.3.2+5 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.2%2B5) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.3.1+4.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.3.2+5.apk | head -n 3
 ```
 
 ## Components

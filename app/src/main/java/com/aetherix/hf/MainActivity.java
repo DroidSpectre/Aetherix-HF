@@ -22,6 +22,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.CheckBox;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -409,7 +410,7 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private void downloadModelFile(String modelId, String filename) {
+    private boolean downloadModelFile(String modelId, String filename) {
         // modelId/filename come from the HF API response: treat as untrusted.
         String safeModelId = modelId.replaceAll("[^A-Za-z0-9._-]", "_");
         String safeFilename = filename.replace("\\", "/");
@@ -417,7 +418,7 @@ public class MainActivity extends Activity {
         if (slash >= 0) safeFilename = safeFilename.substring(slash + 1);
         if (safeFilename.isEmpty() || safeFilename.equals(".") || safeFilename.equals("..")) {
             Toast.makeText(this, "Invalid filename from server", Toast.LENGTH_LONG).show();
-            return;
+            return false;
         }
         filename = safeFilename;
         String url = "https://huggingface.co/" + safeModelId + "/resolve/main/" + filename;
@@ -438,14 +439,15 @@ public class MainActivity extends Activity {
 
         if (!isAllowedHfUrl(url)) {
             Toast.makeText(this, "Refusing non-HuggingFace URL", Toast.LENGTH_LONG).show();
-            return;
+            return false;
         }
         DownloadManager downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
         if (downloadManager != null) {
             downloadManager.enqueue(request);
-            Toast.makeText(this, "Download started: " + filename, Toast.LENGTH_SHORT).show();
+            return true;
         } else {
             Toast.makeText(this, "Download service unavailable", Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
@@ -561,20 +563,32 @@ public class MainActivity extends Activity {
     }
 
     private void showFilesDialog(final HuggingFaceModel model, final List<FileInfo> files) {
+        // Multi-select picker: check any number of files (sharded models need
+        // every shard + config/tokenizer), then Download enqueues them all.
+        // Single-file flow is preserved: one checked file downloads exactly
+        // like the old tap-to-download dialog.
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Files - " + model.getId());
 
-        String[] fileArray = new String[files.size()];
+        final boolean[] checked = new boolean[files.size()];
+        String[] items = new String[files.size()];
         for (int i = 0; i < files.size(); i++) {
-            fileArray[i] = files.get(i).toString();
+            items[i] = files.get(i).toString();
         }
 
-        builder.setItems(fileArray, new DialogInterface.OnClickListener() {
+        builder.setMultiChoiceItems(items, checked, null);
+        builder.setPositiveButton("Download selected", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
-                FileInfo selectedFile = files.get(which);
-                String filename = selectedFile.getFilename();
-
+                final List<FileInfo> selected = new ArrayList<FileInfo>();
+                for (int i = 0; i < files.size(); i++) {
+                    if (checked[i]) selected.add(files.get(i));
+                }
+                if (selected.isEmpty()) {
+                    Toast.makeText(MainActivity.this,
+                            "No files selected", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 if (model.isGated() && TextUtils.isEmpty(hfToken)) {
                     AlertDialog.Builder tokenWarn = new AlertDialog.Builder(MainActivity.this);
                     tokenWarn.setTitle("Gated Model");
@@ -588,18 +602,27 @@ public class MainActivity extends Activity {
                     tokenWarn.setNegativeButton("Download Anyway", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface d, int w) {
-                            downloadModelFile(model.getId(), filename);
+                            downloadFiles(model.getId(), selected);
                         }
                     });
                     tokenWarn.show();
                 } else {
-                    downloadModelFile(model.getId(), filename);
+                    downloadFiles(model.getId(), selected);
                 }
             }
         });
-
         builder.setNegativeButton("Cancel", null);
         builder.show();
+    }
+
+    private void downloadFiles(String modelId, List<FileInfo> selected) {
+        int queued = 0;
+        for (FileInfo f : selected) {
+            if (downloadModelFile(modelId, f.getFilename())) queued++;
+        }
+        statusText.setText("Queued " + queued + " of " + selected.size()
+                + " file(s) for " + modelId + ".");
+        Toast.makeText(this, "Queued " + queued + " download(s)", Toast.LENGTH_SHORT).show();
     }
 
     private void showSettingsDialog() {
