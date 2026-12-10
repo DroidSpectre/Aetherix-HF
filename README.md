@@ -1,70 +1,108 @@
-
 # Aetherix-HF
 
-Aetherix-HF is an Android Hugging Face model downloader for browsing, searching, and downloading model files directly to a mobile device.  
+**A Hugging Face model downloader for Android — browse, search, and download model files on-device.**
 
-It supports both anonymous access and authenticated access via `HF_TOKEN`, so users can still use it exactly like the original `hf-downloader` when no token is provided.
+Aetherix-HF is a small Android app for finding Hugging Face models and
+downloading chosen files straight to the phone. It works anonymously for
+public models, and optionally sends an `HF_TOKEN` for gated/authenticated
+resources. It extends the original `hf-downloader` concept with token
+support and a mobile-friendly UI.
+
+![Version](https://img.shields.io/badge/version-0.3.0%2B3-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+
+> **Current release:** [`v0.3.0+3`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.0%2B3)
+> — download `Aetherix-HF-v0.3.0+3.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+
+Package: `com.aetherix.hf` · Version: `0.3.0` (`versionCode=3`)
+
+## Why use it
+
+- Search Hugging Face models by keyword; browse downloads, tags, pipeline, library, and last-modified metadata.
+- Inspect a model's files and download exactly the files you need (chunked via Android DownloadManager).
+- Works with **no token** for public models; paste an optional `HF_TOKEN` in Settings only for gated/authenticated access.
+- Single-activity, dependency-light app (one vendored `org.json` jar).
+
+## Status
+
+- Version: **0.3.0** (`versionCode=3`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.3.0+3` — `Aetherix-HF-v0.3.0+3.apk` (SHA-256 `f21c76d40bccebb677c38d62848df6d733ca96bb292056d6f874102c8ac58a3e`) and `Aetherix-HF-v0.3.0+3-source.tar.gz`
+- Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
+- Developed for Samsung devices (Android 16); any Android 5+ (API 21+) device with internet should work.
+
+> **Signer change:** `v0.3.0+3` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
 
 ## What it does
 
-Aetherix-HF makes it easy to:
+- Searches `huggingface.co/api/models?search=…` and lists results (`MainActivity` + `ModelsAdapter`).
+- Opens a model (`/api/models/<id>?blobs=true`): shows files/sizes; gated/private models prompt for a token.
+- Downloads via `DownloadManager` to shared storage; the optional token is sent as `Authorization: Bearer …` on API and resolve/download requests.
+- Settings dialog stores the token in app-private `SharedPreferences` (`hf_token`). **Token storage caveat:** it is plaintext at rest (app-private sandbox only — no root/other-app access, but not Keystore-encrypted). Clear it in Settings when done; LatchKey-style Keystore wrapping is a possible future hardening. Never share a token with anyone, and never enter one you did not create for this app.
 
-- Search Hugging Face models by keyword.
-- Browse model metadata such as download counts, tags, and last modified date.
-- View available files inside a model repository and choose specific files to download.
-- Download model files on Android using the built-in download flow.
-- Use authenticated Hugging Face requests when `HF_TOKEN` is set, while continuing to work without any token for public models.
+## Install
 
-## Why this project exists
+1. Download `Aetherix-HF-v0.3.0+3.apk` from the [v0.3.0+3 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.0%2B3) and verify:
 
-This project extends the original `hf-downloader` concept into a mobile-friendly Android app, keeping the same lightweight workflow while adding token support for access to authenticated or gated Hugging Face resources.  
+   ```sh
+   sha256sum -c SHA256SUMS
+   ```
 
-If no token is configured, the app still behaves like the original version and can browse and download public models normally.
+2. Tap the APK in the file manager (allow installs from that source). If `v0.02` is installed, uninstall it first (signer changed).
+3. Open Aetherix-HF, search a model, pick a file to download. Add an `HF_TOKEN` in Settings only if a model requires authentication.
 
-## HF_TOKEN support
+Requires internet. No account needed for public models.
 
-Aetherix-HF now includes `HF_TOKEN` functions for authenticated Hugging Face API use.
+## Build
 
-That means the app can send a token when needed for models that require authentication, but the token is optional and not required for standard public downloads.
+Ported to the reusable no-Gradle pipeline (LatchKey `docs/build-pipeline/`):
 
-### Behavior
+```sh
+git clone https://github.com/DroidSpectre/Aetherix-HF.git
+cd Aetherix-HF
+# fetch org.json into libs/ if missing (see NOTICE), create your own keystore:
+#   curl -sL https://repo1.maven.org/maven2/org/json/json/20250517/json-20250517.jar -o libs/json-20250517.jar
+keytool -genkeypair -keystore aetherix-hf.keystore -alias aetherix-hf -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Aetherix HF, O=Aetherix, C=US" -storepass <choose-one>
+bash /path/to/Latchkey/docs/build-pipeline/build-apk.sh --config build.json
+```
 
-- `HF_TOKEN` present: authenticated requests are enabled.
+`build.json` carries versions/paths/signing; `app/module.toml` remains as the legacy CodeAssist config (keep stamps in sync: `module.toml` ↔ `AndroidManifest.xml` ↔ `build.json`). Toolchain (JDK 17, Android SDK 35+, build-tools) is fetched per the pipeline `fetch-tools.sh` guide, never bundled. `org.json:20250517` is vendored in `libs/` (SHA-256 pinned in `NOTICE` history; re-fetch verifies via Maven Central).
 
-- `HF_TOKEN` absent: the app falls back to unauthenticated access and still works for public models, just like the original `hf-downloader`.
+On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` when present.
 
-## Project structure
+## Verify
 
-From the repository layout, the app is built around these main files:
+```sh
+sha256sum -c SHA256SUMS   # inside the release directory
+aapt2 dump badging Aetherix-HF-v0.3.0+3.apk | head -n 3
+```
 
-- `MainActivity.java` for the main UI and app logic .
-- `HuggingFaceModel.java` for model metadata handling .
-- `ModelsAdapter.java` for rendering search results .
-- `FileInfo.java` for file metadata and file listing behavior .
-- Android XML layout and resource files for the interface .
+## Components
 
-## Requirements
+| Piece | Path | Purpose |
+|---|---|---|
+| UI/logic | `MainActivity.java` | Search, model detail, downloads, token settings |
+| Models | `HuggingFaceModel.java`, `ModelsAdapter.java`, `FileInfo.java` | Metadata + list rendering |
+| Legacy config | `app/module.toml` | CodeAssist module (kept in sync with `build.json`) |
+| Build | `build.json` + reusable `build-apk.sh` | No-Gradle pipeline (see above) |
 
-- Android device or emulator .
-- Internet access for searching and downloading models .
-- Optional `HF_TOKEN` for authenticated Hugging Face access .
-- No token is needed for public model browsing and downloading.
+## Security model
 
-## Usage
+- Token-optional design: anonymous by default; `Bearer` header only when you set a token.
+- Token at rest in app-private prefs (plaintext — see caveat above); cleared via Settings. No analytics, no third-party tracking, no server of our own — traffic goes only to `huggingface.co`.
+- `allowBackup` defaults apply (check manifest before enabling backup of prefs); downloads land in shared storage via DownloadManager.
+- Debug-key signing for manual installs; use a dedicated release key before wider distribution.
 
-1. Open the app.
-2. Search for a model.
-3. Select a result.
-4. Choose a file to download.
-5. If you need authenticated access, configure `HF_TOKEN` before using the app .
+## Troubleshooting
 
-## Notes
-
-Aetherix-HF is intended to remain lightweight and practical for mobile use .  
-It keeps the original no-key workflow intact while adding optional Hugging Face token support for broader compatibility.
+| Symptom | Check |
+|---|---|
+| `401` / gated prompt | Model needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
+| Download fails | Network permission + connectivity; pick a file, not the repo root; retry |
+| Won't install over `v0.02` | Signer changed — uninstall old app first (see Status note) |
+| GitHub push rejected | Load `github-guardrails` (LatchKey toolkit) — see LatchKey `docs/github-toolkit/07-troubleshooting.md` |
 
 ## License
 
-project license here.
-
-***
+Apache License 2.0 — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+Copyright 2026 Droid Spectre and Aetherix-HF contributors; the `NOTICE`
+carries the citation, human-contribution statement, and AI-assistance
+disclosure. `org.json` keeps its upstream license (see `NOTICE`).

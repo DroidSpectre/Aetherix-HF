@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.App" parent="android:Theme.Material.Light">
-        <item name="android:colorPrimary">@color/primary</item>
-    </style>
+    <!-- Theme.App is defined in styles.xml (Material.Light.DarkActionBar +
+         HF-yellow palette). This file intentionally stays empty of a second
+         Theme.App definition: aapt2 rejects conflicting values for the same
+         style in the default configuration. values-night/ overrides still apply. -->
 </resources>

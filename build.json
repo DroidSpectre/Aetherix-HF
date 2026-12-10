@@ -1,0 +1,34 @@
+{
+  "_comment": "Aetherix-HF via the reusable pipeline (LatchKey docs/build-pipeline/). module.toml remains the legacy CodeAssist config; build.json is the portable path. Version stamps in module.toml + AndroidManifest.xml must match versionName/versionCode here.",
+  "root": ".",
+  "versionName": "0.3.0",
+  "versionCode": 3,
+  "app": {
+    "name": "Aetherix-HF",
+    "package": "com.aetherix.hf",
+    "minSdk": 21,
+    "targetSdk": 34
+  },
+  "paths": {
+    "src": "app/src/main/java",
+    "res": "app/src/main/res",
+    "manifest": "app/src/main/AndroidManifest.xml",
+    "assets": "app/src/main/assets",
+    "out": "build/nogradle",
+    "releaseDir": "releases",
+    "publishDir": "/sdcard/Download/Aetherix-HF"
+  },
+  "signing": {
+    "keystore": "aetherix-hf.keystore",
+    "alias": "aetherix-hf",
+    "storePass": "aetherixhf",
+    "keyPass": ""
+  },
+  "publish": {
+    "sourceArchive": true
+  },
+  "hooks": {
+    "pre_build": [],
+    "post_build": []
+  }
+}

@@ -1,0 +1,33 @@
+# Build output (no-Gradle pipeline publishes under build/ and /sdcard/Download/)
+build/
+dist/
+*.apk
+*.apks
+*.aab
+*.idsig
+*.dex
+*.class
+
+# Release archives — publish via GitHub Releases, not in-tree
+*.tar.gz
+*.zip
+
+# Secrets & local signing material (never commit)
+*.keystore
+*.jks
+credentials.json
+*signing*.key
+release-signing.key
+*.pem
+.env
+.env.*
+
+# Local toolchain copies (install from Android SDK; see README Build)
+tools/aapt2
+tools/r8.jar
+
+# Logs, scratch, OS noise
+*.log
+*.tmp
+.DS_Store
+__pycache__/
