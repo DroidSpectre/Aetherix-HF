@@ -3,25 +3,33 @@ package com.aetherix.hf;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 
-public class HuggingFaceModel {
+public class HfRepo {
+
+    public enum RepoType {
+        MODEL,
+        DATASET
+    }
+
     private String id;
+    private RepoType type;
     private int downloads;
     private String lastModified;
     private String tags;
-    private String pipelineTag;
+    private String badgeTag;
     private String libraryName;
     private int likes;
     private boolean isPrivate;
     private boolean isGated;
 
-    public HuggingFaceModel(String id, int downloads, String lastModified, String tags,
-                            String pipelineTag, String libraryName, int likes,
-                            boolean isPrivate, boolean isGated) {
+    public HfRepo(String id, RepoType type, int downloads, String lastModified, String tags,
+                  String badgeTag, String libraryName, int likes,
+                  boolean isPrivate, boolean isGated) {
         this.id = id;
+        this.type = type;
         this.downloads = downloads;
         this.lastModified = lastModified;
         this.tags = tags;
-        this.pipelineTag = pipelineTag;
+        this.badgeTag = badgeTag;
         this.libraryName = libraryName;
         this.likes = likes;
         this.isPrivate = isPrivate;
@@ -30,6 +38,9 @@ public class HuggingFaceModel {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+
+    public RepoType getType() { return type; }
+    public void setType(RepoType type) { this.type = type; }
 
     public int getDownloads() { return downloads; }
     public void setDownloads(int downloads) { this.downloads = downloads; }
@@ -40,8 +51,8 @@ public class HuggingFaceModel {
     public String getTags() { return tags; }
     public void setTags(String tags) { this.tags = tags; }
 
-    public String getPipelineTag() { return pipelineTag; }
-    public void setPipelineTag(String pipelineTag) { this.pipelineTag = pipelineTag; }
+    public String getBadgeTag() { return badgeTag; }
+    public void setBadgeTag(String badgeTag) { this.badgeTag = badgeTag; }
 
     public String getLibraryName() { return libraryName; }
     public void setLibraryName(String libraryName) { this.libraryName = libraryName; }
@@ -63,8 +74,8 @@ public class HuggingFaceModel {
         }
     }
 
-    public boolean hasPipelineTag() {
-        return pipelineTag != null && !pipelineTag.isEmpty();
+    public boolean hasBadgeTag() {
+        return badgeTag != null && !badgeTag.isEmpty();
     }
 
     public String getFormattedDownloads() {

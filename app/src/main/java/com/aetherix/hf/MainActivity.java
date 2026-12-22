@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
     private ProgressBar loadingProgress;
     private TextView statusText;
 
-    private List<HuggingFaceModel> modelsList;
+    private List<HfRepo> modelsList;
     private ModelsAdapter modelsAdapter;
 
     private ExecutorService executor;
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         initializeViews();
         setupListeners();
 
-        modelsList = new ArrayList<HuggingFaceModel>();
+        modelsList = new ArrayList<HfRepo>();
         modelsAdapter = new ModelsAdapter(this, modelsList);
         modelsListView.setAdapter(modelsAdapter);
 
@@ -137,12 +137,12 @@ public class MainActivity extends Activity {
         ArrayList<Boolean> isPrivate = new ArrayList<Boolean>();
         ArrayList<Boolean> isGated = new ArrayList<Boolean>();
 
-        for (HuggingFaceModel model : modelsList) {
+        for (HfRepo model : modelsList) {
             ids.add(model.getId());
             downloads.add(model.getDownloads());
             lastModified.add(model.getLastModified());
             tags.add(model.getTags());
-            pipelineTags.add(model.getPipelineTag());
+            pipelineTags.add(model.getBadgeTag());
             libraryNames.add(model.getLibraryName());
             likes.add(model.getLikes());
             isPrivate.add(model.isPrivate());
@@ -191,8 +191,9 @@ public class MainActivity extends Activity {
 
             modelsList.clear();
             for (int i = 0; i < ids.size(); i++) {
-                modelsList.add(new HuggingFaceModel(
+                modelsList.add(new HfRepo(
                     ids.get(i),
+                    HfRepo.RepoType.MODEL,
                     downloads != null ? downloads.get(i) : 0,
                     lastModified != null ? lastModified.get(i) : "",
                     tagsList != null ? tagsList.get(i) : "",
@@ -252,7 +253,7 @@ public class MainActivity extends Activity {
             modelsListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
                 @Override
                 public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                    HuggingFaceModel model = modelsList.get(position);
+                    HfRepo model = modelsList.get(position);
                     fetchModelFiles(model);
                 }
             });
@@ -304,7 +305,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void fetchModelFiles(final HuggingFaceModel model) {
+    private void fetchModelFiles(final HfRepo model) {
         statusText.setText("Loading files for " + model.getId() + "...");
         setLoadingState(true);
 
@@ -334,7 +335,7 @@ public class MainActivity extends Activity {
 
     private SearchResult searchModels(String query) {
         SearchResult result = new SearchResult();
-        result.models = new ArrayList<HuggingFaceModel>();
+        result.models = new ArrayList<HfRepo>();
 
         ApiResponse response = makeApiRequest(
             "https://huggingface.co/api/models?search=" + Uri.encode(query) +
@@ -354,7 +355,7 @@ public class MainActivity extends Activity {
 
         try {
             JSONArray modelsArray = new JSONArray(response.body);
-            List<HuggingFaceModel> models = new ArrayList<HuggingFaceModel>();
+            List<HfRepo> models = new ArrayList<HfRepo>();
 
             for (int i = 0; i < modelsArray.length(); i++) {
                 JSONObject modelObj = modelsArray.getJSONObject(i);
@@ -383,7 +384,7 @@ public class MainActivity extends Activity {
                     tags = tagsBuilder.toString();
                 }
 
-                HuggingFaceModel model = new HuggingFaceModel(modelId, downloads, lastModified,
+                HfRepo model = new HfRepo(modelId, HfRepo.RepoType.MODEL, downloads, lastModified,
                     tags, pipelineTag, libraryName, likes, isPrivate, isGated);
                 models.add(model);
             }
@@ -697,7 +698,7 @@ public class MainActivity extends Activity {
         return "Rate limited by HuggingFace. Please wait " + waitSeconds + " seconds before trying again.";
     }
 
-    private void showFilesDialog(final HuggingFaceModel model, final List<FileInfo> files) {
+    private void showFilesDialog(final HfRepo model, final List<FileInfo> files) {
         // Multi-select picker: check any number of files (sharded models need
         // every shard + config/tokenizer), then Download enqueues them all.
         // Single-file flow is preserved: one checked file downloads exactly
@@ -845,7 +846,7 @@ public class MainActivity extends Activity {
     }
 
     private static class SearchResult {
-        List<HuggingFaceModel> models;
+        List<HfRepo> models;
         String errorMessage;
         boolean rateLimited;
     }

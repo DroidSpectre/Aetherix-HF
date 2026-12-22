@@ -12,10 +12,10 @@ import java.util.List;
 
 public class ModelsAdapter extends BaseAdapter {
     private Context context;
-    private List<HuggingFaceModel> models;
+    private List<HfRepo> models;
     private LayoutInflater inflater;
 
-    public ModelsAdapter(Context context, List<HuggingFaceModel> models) {
+    public ModelsAdapter(Context context, List<HfRepo> models) {
         this.context = context;
         this.models = models;
         this.inflater = LayoutInflater.from(context);
@@ -45,7 +45,7 @@ public class ModelsAdapter extends BaseAdapter {
             holder = (ViewHolder) convertView.getTag();
         }
 
-        HuggingFaceModel model = models.get(position);
+        HfRepo model = models.get(position);
         holder.modelName.setText(model.getId());
 
         String info = model.getFormattedDownloads() + " downloads";
@@ -56,10 +56,10 @@ public class ModelsAdapter extends BaseAdapter {
 
         holder.modelTags.setText(model.getTags());
 
-        if (model.hasPipelineTag()) {
+        if (model.hasBadgeTag()) {
             holder.pipelineBadge.setVisibility(View.VISIBLE);
-            holder.pipelineBadge.setText(model.getPipelineTag());
-            holder.pipelineBadge.setBackgroundColor(getPipelineColor(model.getPipelineTag()));
+            holder.pipelineBadge.setText(model.getBadgeTag());
+            holder.pipelineBadge.setBackgroundColor(getPipelineColor(model.getBadgeTag()));
         } else {
             holder.pipelineBadge.setVisibility(View.GONE);
         }
