@@ -50,6 +50,38 @@
         android:layout_marginBottom="8dp"
         android:padding="4dp" />
 
+    <LinearLayout
+        android:id="@+id/tabBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="8dp">
+
+        <Button
+            android:id="@+id/tabModels"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/tab_models" />
+
+        <Button
+            android:id="@+id/tabDatasets"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/tab_datasets"
+            android:layout_marginLeft="8dp" />
+    </LinearLayout>
+
+    <ListView
+        android:id="@+id/datasetsListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@color/hf_divider"
+        android:dividerHeight="1dp"
+        android:visibility="gone" />
+
     <ListView
         android:id="@+id/modelsListView"
         android:layout_width="match_parent"
