@@ -390,12 +390,15 @@ public class MainActivity extends Activity {
 
     private void styleTabButton(Button button, boolean selected) {
         if (button == null) return;
+        // minSdk 21: getColor(int, Theme) is API 23+. Use the deprecated
+        // single-arg overload here (colors are plain hex, no theme attrs),
+        // unlike the Settings dialog which kept the themed overload.
         if (selected) {
-            button.setBackgroundColor(getResources().getColor(R.color.hf_yellow, getTheme()));
-            button.setTextColor(getResources().getColor(R.color.hf_text_on_yellow, getTheme()));
+            button.setBackgroundColor(getResources().getColor(R.color.hf_yellow));
+            button.setTextColor(getResources().getColor(R.color.hf_text_on_yellow));
         } else {
-            button.setBackgroundColor(getResources().getColor(R.color.hf_card_background, getTheme()));
-            button.setTextColor(getResources().getColor(R.color.hf_text_secondary, getTheme()));
+            button.setBackgroundColor(getResources().getColor(R.color.hf_card_background));
+            button.setTextColor(getResources().getColor(R.color.hf_text_secondary));
         }
     }
 
