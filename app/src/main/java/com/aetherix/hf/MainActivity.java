@@ -490,7 +490,7 @@ public class MainActivity extends Activity {
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                final ModelDetailResult result = getModelFiles(model.getId());
+                final ModelDetailResult result = getRepoFiles(model);
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
@@ -499,7 +499,7 @@ public class MainActivity extends Activity {
                         } else if (result.errorMessage != null) {
                             statusText.setText(result.errorMessage);
                         } else if (result.files.isEmpty()) {
-                            statusText.setText("No files found for this model.");
+                            statusText.setText("No files found for this repository.");
                         } else {
                             showFilesDialog(model, result.files);
                             statusText.setText("Showing " + result.files.size() + " files.");
@@ -588,12 +588,17 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private ModelDetailResult getModelFiles(final String modelId) {
+    // Detail for either type: endpoint differs (/api/models vs
+    // /api/datasets), siblings[].rfilename/size shape is identical.
+    private ModelDetailResult getRepoFiles(final HfRepo repo) {
         ModelDetailResult result = new ModelDetailResult();
         result.files = new ArrayList<FileInfo>();
 
+        boolean isDataset = repo.getType() == HfRepo.RepoType.DATASET;
+        String path = isDataset ? "datasets" : "models";
+
         ApiResponse response = makeApiRequest(
-            "https://huggingface.co/api/models/" + modelId + "?blobs=true", "GET", null
+            "https://huggingface.co/api/" + path + "/" + repo.getId() + "?blobs=true", "GET", null
         );
 
         if (response.statusCode == 429) {
@@ -603,13 +608,13 @@ public class MainActivity extends Activity {
         }
 
         if (response.statusCode != 200) {
-            result.errorMessage = "Error fetching model details: HTTP " + response.statusCode;
+            result.errorMessage = "Error fetching repository details: HTTP " + response.statusCode;
             return result;
         }
 
         try {
-            JSONObject modelObj = new JSONObject(response.body);
-            JSONArray siblings = modelObj.optJSONArray("siblings");
+            JSONObject repoObj = new JSONObject(response.body);
+            JSONArray siblings = repoObj.optJSONArray("siblings");
 
             if (siblings != null) {
                 for (int i = 0; i < siblings.length(); i++) {
@@ -625,60 +630,83 @@ public class MainActivity extends Activity {
                 }
             }
         } catch (JSONException e) {
-            result.errorMessage = "Error parsing model details: " + e.getMessage();
+            result.errorMessage = "Error parsing repository details: " + e.getMessage();
         }
 
         return result;
     }
 
-    private boolean downloadModelFile(String modelId, String filename) {
+    // Validate a repo-relative file path from the HF API (untrusted):
+    // every '/'-separated segment must match [A-Za-z0-9._-]+ and be neither
+    // "." nor ".."; empty segments (leading/trailing/double '/') fail.
+    // Valid paths keep their full relative form (datasets nest heavily,
+    // e.g. plain_text/train-00000-of-00001.parquet) for both the resolve
+    // URL and the on-disk destination. Package-private for testing.
+    static boolean validateRepoPath(String rel) {
+        if (rel == null || rel.isEmpty()) return false;
+        String normalized = rel.replace("\\", "/");
+        String[] segments = normalized.split("/", -1);
+        for (String segment : segments) {
+            if (segment.isEmpty()
+                    || !segment.matches("[A-Za-z0-9._-]+")
+                    || segment.equals(".")
+                    || segment.equals("..")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean downloadRepoFile(HfRepo repo, String filename) {
+        String modelId = repo.getId();
+        boolean isDataset = repo.getType() == HfRepo.RepoType.DATASET;
         // modelId/filename come from the HF API response: treat as untrusted.
-        // Model IDs are owner/repo paths: the '/' is load-bearing (HF
-        // resolve is /<owner>/<repo>/resolve/...). Sanitizing it to '_'
-        // (v0.3.1 hardening) produced .../bartowski_Qwen.../resolve/ -> 404.
-        // Validate shape instead: exactly one '/', safe charset per segment,
-        // no traversal. Display/destination keep a flattened copy below.
+        // IDs are owner/repo paths: the '/' is load-bearing (HF resolve is
+        // /<owner>/<repo>/resolve/...; datasets insert /datasets/). Validating
+        // shape instead of sanitizing: exactly one '/', safe charset per
+        // segment, no traversal.
         String[] idParts = modelId.split("/", -1);
         if (idParts.length != 2
                 || !idParts[0].matches("[A-Za-z0-9._-]+")
                 || !idParts[1].matches("[A-Za-z0-9._-]+")
                 || idParts[0].equals(".") || idParts[0].equals("..")
                 || idParts[1].equals(".") || idParts[1].equals("..")) {
-            Toast.makeText(this, "Invalid model id from server", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Invalid repository id from server", Toast.LENGTH_LONG).show();
             return false;
         }
-        // Destination keeps the nested owner/repo shape
-        // (hf-models/<owner>/<repo>/<file>) — both segments already
-        // validated to [A-Za-z0-9._-] above, so no traversal is possible.
-        // The flat safeModelId (owner_repo) is kept only as a display hint.
-        String owner = idParts[0];
-        String repo = idParts[1];
-        String safeModelId = owner + "_" + repo;
-        String safeFilename = filename.replace("\\", "/");
-        int slash = safeFilename.lastIndexOf('/');
-        if (slash >= 0) safeFilename = safeFilename.substring(slash + 1);
-        if (safeFilename.isEmpty() || safeFilename.equals(".") || safeFilename.equals("..")) {
+        if (!validateRepoPath(filename)) {
             Toast.makeText(this, "Invalid filename from server", Toast.LENGTH_LONG).show();
             return false;
         }
-        filename = safeFilename;
-        String url = "https://huggingface.co/" + modelId + "/resolve/main/" + filename;
+        // Full relative path is load-bearing for the URL and destination.
+        // Both are safe: owner/repo segments and every filename segment
+        // passed the same [A-Za-z0-9._-] + no-dot-segment rule above.
+        String owner = idParts[0];
+        String repoName = idParts[1];
+        String relpath = filename.replace("\\", "/");
+        String resolvePrefix = isDataset ? "datasets/" : "";
+        String destRoot = isDataset ? "hf-datasets" : "hf-models";
+        String url = "https://huggingface.co/" + resolvePrefix + modelId
+                + "/resolve/main/" + relpath;
+        filename = relpath;
 
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle("Downloading " + filename);
         request.setDescription("Downloading " + filename + " from " + modelId);
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         // Scoped-storage-safe destination (API 29+): DownloadManager writes
-        // via MediaStore into Downloads/hf-models/<owner>/<repo>/<file>.
-        // Raw file:// paths (previous code) fail STATUS_FAILED on targetSdk>=29
-        // without MANAGE_EXTERNAL_STORAGE. Pre-29 keeps the legacy file path.
+        // via MediaStore into Downloads/<root>/<owner>/<repo>/<relpath>
+        // (root is hf-models for models, hf-datasets for datasets; the
+        // sub-path may itself contain '/' for nested files). Raw file://
+        // paths fail STATUS_FAILED on targetSdk>=29 without
+        // MANAGE_EXTERNAL_STORAGE. Pre-29 keeps the legacy file path.
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             request.setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS,
-                    "hf-models/" + owner + "/" + repo + "/" + filename);
+                    destRoot + "/" + owner + "/" + repoName + "/" + filename);
         } else {
             String destination = Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS) + "/hf-models/" + owner + "/" + repo + "/";
+                    Environment.DIRECTORY_DOWNLOADS) + "/" + destRoot + "/" + owner + "/" + repoName + "/";
             request.setDestinationUri(Uri.parse("file://" + destination + filename));
         }
         request.setAllowedOverMetered(true);
@@ -927,8 +955,8 @@ public class MainActivity extends Activity {
                 }
                 if (model.isGated() && TextUtils.isEmpty(hfToken)) {
                     AlertDialog.Builder tokenWarn = new AlertDialog.Builder(MainActivity.this);
-                    tokenWarn.setTitle("Gated Model");
-                    tokenWarn.setMessage("This model requires authentication. Set your HuggingFace token in Settings.");
+                    tokenWarn.setTitle("Gated repository");
+                    tokenWarn.setMessage("This repository requires authentication. Set your HuggingFace token in Settings.");
                     tokenWarn.setPositiveButton("Open Settings", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface d, int w) {
@@ -938,12 +966,12 @@ public class MainActivity extends Activity {
                     tokenWarn.setNegativeButton("Download Anyway", new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface d, int w) {
-                            downloadFiles(model.getId(), selected);
+                            downloadFiles(model, selected);
                         }
                     });
                     tokenWarn.show();
                 } else {
-                    downloadFiles(model.getId(), selected);
+                    downloadFiles(model, selected);
                 }
             }
         });
@@ -951,13 +979,13 @@ public class MainActivity extends Activity {
         builder.show();
     }
 
-    private void downloadFiles(String modelId, List<FileInfo> selected) {
+    private void downloadFiles(HfRepo repo, List<FileInfo> selected) {
         int queued = 0;
         for (FileInfo f : selected) {
-            if (downloadModelFile(modelId, f.getFilename())) queued++;
+            if (downloadRepoFile(repo, f.getFilename())) queued++;
         }
         statusText.setText("Queued " + queued + " of " + selected.size()
-                + " file(s) for " + modelId + ".");
+                + " file(s) for " + repo.getId() + ".");
         Toast.makeText(this, "Queued " + queued + " download(s)", Toast.LENGTH_SHORT).show();
     }
 
