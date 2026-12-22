@@ -80,7 +80,7 @@ aapt2 dump badging Aetherix-HF-v0.4.0+16.apk | head -n 3
 | Piece | Path | Purpose |
 |---|---|---|
 | UI/logic | `MainActivity.java` | Search, model detail, downloads, token settings |
-| Models | `HuggingFaceModel.java`, `ModelsAdapter.java`, `FileInfo.java` | Metadata + list rendering |
+| Models | `HfRepo.java`, `ModelsAdapter.java`, `FileInfo.java` | Metadata + list rendering |
 | Legacy config | `app/module.toml` | CodeAssist module (kept in sync with `build.json`) |
 | Build | `build.json` + reusable `build-apk.sh` | No-Gradle pipeline (see above) |
 
