@@ -320,6 +320,12 @@ public class MainActivity extends Activity {
 
         // Tab + status restore (defaults: Models tab, not-searched titles).
         hasSearched = savedInstanceState.getBoolean(STATE_HAS_SEARCHED, false);
+        // Pre-upgrade bundles predate STATE_HAS_SEARCHED but carry model
+        // results: infer searched=true so tab titles show counts and
+        // per-tab status renders on switch.
+        if (!hasSearched && (!modelsList.isEmpty() || !datasetsList.isEmpty())) {
+            hasSearched = true;
+        }
         lastQuery = savedInstanceState.getString(STATE_LAST_QUERY, "");
         modelsStatus = savedInstanceState.getString(STATE_MODELS_STATUS, "");
         datasetsStatus = savedInstanceState.getString(STATE_DATASETS_STATUS, "");
