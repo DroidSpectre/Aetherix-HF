@@ -61,6 +61,20 @@ public class MainActivity extends Activity {
     private static final String STATE_MODEL_LIKES = "model_likes";
     private static final String STATE_MODEL_IS_PRIVATE = "model_is_private";
     private static final String STATE_MODEL_IS_GATED = "model_is_gated";
+    private static final String STATE_DATASET_IDS = "dataset_ids";
+    private static final String STATE_DATASET_DOWNLOADS = "dataset_downloads";
+    private static final String STATE_DATASET_LAST_MODIFIED = "dataset_last_modified";
+    private static final String STATE_DATASET_TAGS = "dataset_tags";
+    private static final String STATE_DATASET_BADGE_TAG = "dataset_badge_tag";
+    private static final String STATE_DATASET_LIBRARY_NAME = "dataset_library_name";
+    private static final String STATE_DATASET_LIKES = "dataset_likes";
+    private static final String STATE_DATASET_IS_PRIVATE = "dataset_is_private";
+    private static final String STATE_DATASET_IS_GATED = "dataset_is_gated";
+    private static final String STATE_TAB_INDEX = "tab_index";
+    private static final String STATE_HAS_SEARCHED = "has_searched";
+    private static final String STATE_LAST_QUERY = "last_query";
+    private static final String STATE_MODELS_STATUS = "models_status";
+    private static final String STATE_DATASETS_STATUS = "datasets_status";
 
     private EditText searchEdit;
     private Button searchButton;
@@ -178,6 +192,52 @@ public class MainActivity extends Activity {
         boolean[] isGatedArr = new boolean[isGated.size()];
         for (int b = 0; b < isGated.size(); b++) isGatedArr[b] = isGated.get(b);
         outState.putBooleanArray(STATE_MODEL_IS_GATED, isGatedArr);
+
+        // Datasets tab state (mirrors the model keys one-for-one) plus the
+        // selected tab and per-type status strings, so rotation restores
+        // both tabs exactly. Pre-upgrade bundles lack these keys; restore
+        // treats them as absent (empty datasets, Models tab default).
+        ArrayList<String> dIds = new ArrayList<String>();
+        ArrayList<Integer> dDownloads = new ArrayList<Integer>();
+        ArrayList<String> dLastModified = new ArrayList<String>();
+        ArrayList<String> dTags = new ArrayList<String>();
+        ArrayList<String> dBadgeTags = new ArrayList<String>();
+        ArrayList<String> dLibraryNames = new ArrayList<String>();
+        ArrayList<Integer> dLikes = new ArrayList<Integer>();
+        ArrayList<Boolean> dIsPrivate = new ArrayList<Boolean>();
+        ArrayList<Boolean> dIsGated = new ArrayList<Boolean>();
+
+        for (HfRepo dataset : datasetsList) {
+            dIds.add(dataset.getId());
+            dDownloads.add(dataset.getDownloads());
+            dLastModified.add(dataset.getLastModified());
+            dTags.add(dataset.getTags());
+            dBadgeTags.add(dataset.getBadgeTag());
+            dLibraryNames.add(dataset.getLibraryName());
+            dLikes.add(dataset.getLikes());
+            dIsPrivate.add(dataset.isPrivate());
+            dIsGated.add(dataset.isGated());
+        }
+
+        outState.putStringArrayList(STATE_DATASET_IDS, dIds);
+        outState.putIntegerArrayList(STATE_DATASET_DOWNLOADS, dDownloads);
+        outState.putStringArrayList(STATE_DATASET_LAST_MODIFIED, dLastModified);
+        outState.putStringArrayList(STATE_DATASET_TAGS, dTags);
+        outState.putStringArrayList(STATE_DATASET_BADGE_TAG, dBadgeTags);
+        outState.putStringArrayList(STATE_DATASET_LIBRARY_NAME, dLibraryNames);
+        outState.putIntegerArrayList(STATE_DATASET_LIKES, dLikes);
+        boolean[] dIsPrivateArr = new boolean[dIsPrivate.size()];
+        for (int b = 0; b < dIsPrivate.size(); b++) dIsPrivateArr[b] = dIsPrivate.get(b);
+        outState.putBooleanArray(STATE_DATASET_IS_PRIVATE, dIsPrivateArr);
+        boolean[] dIsGatedArr = new boolean[dIsGated.size()];
+        for (int b = 0; b < dIsGated.size(); b++) dIsGatedArr[b] = dIsGated.get(b);
+        outState.putBooleanArray(STATE_DATASET_IS_GATED, dIsGatedArr);
+
+        outState.putInt(STATE_TAB_INDEX, selectedTab);
+        outState.putBoolean(STATE_HAS_SEARCHED, hasSearched);
+        outState.putString(STATE_LAST_QUERY, lastQuery);
+        outState.putString(STATE_MODELS_STATUS, modelsStatus);
+        outState.putString(STATE_DATASETS_STATUS, datasetsStatus);
     }
 
     private void restoreInstanceState(Bundle savedInstanceState) {
@@ -222,6 +282,55 @@ public class MainActivity extends Activity {
             }
             modelsAdapter.notifyDataSetChanged();
         }
+
+        // Datasets restore. Absent keys (pre-upgrade bundle, or a search
+        // that never ran) → empty list; never crash on null arrays.
+        ArrayList<String> dIds = savedInstanceState.getStringArrayList(STATE_DATASET_IDS);
+        if (dIds != null && !dIds.isEmpty()) {
+            ArrayList<Integer> dDownloads = savedInstanceState.getIntegerArrayList(STATE_DATASET_DOWNLOADS);
+            ArrayList<String> dLastModified = savedInstanceState.getStringArrayList(STATE_DATASET_LAST_MODIFIED);
+            ArrayList<String> dTagsList = savedInstanceState.getStringArrayList(STATE_DATASET_TAGS);
+            ArrayList<String> dBadgeTags = savedInstanceState.getStringArrayList(STATE_DATASET_BADGE_TAG);
+            ArrayList<String> dLibraryNames = savedInstanceState.getStringArrayList(STATE_DATASET_LIBRARY_NAME);
+            ArrayList<Integer> dLikes = savedInstanceState.getIntegerArrayList(STATE_DATASET_LIKES);
+            boolean[] dIsPrivateArr = savedInstanceState.getBooleanArray(STATE_DATASET_IS_PRIVATE);
+            ArrayList<Boolean> dIsPrivateList = new ArrayList<Boolean>();
+            if (dIsPrivateArr != null) { for (boolean b : dIsPrivateArr) dIsPrivateList.add(b); }
+            boolean[] dIsGatedArr = savedInstanceState.getBooleanArray(STATE_DATASET_IS_GATED);
+            ArrayList<Boolean> dIsGatedList = new ArrayList<Boolean>();
+            if (dIsGatedArr != null) { for (boolean b : dIsGatedArr) dIsGatedList.add(b); }
+
+            datasetsList.clear();
+            for (int i = 0; i < dIds.size(); i++) {
+                datasetsList.add(new HfRepo(
+                    dIds.get(i),
+                    HfRepo.RepoType.DATASET,
+                    dDownloads != null ? dDownloads.get(i) : 0,
+                    dLastModified != null ? dLastModified.get(i) : "",
+                    dTagsList != null ? dTagsList.get(i) : "",
+                    dBadgeTags != null ? dBadgeTags.get(i) : "",
+                    dLibraryNames != null ? dLibraryNames.get(i) : "",
+                    dLikes != null ? dLikes.get(i) : 0,
+                    dIsPrivateList != null ? dIsPrivateList.get(i) : false,
+                    dIsGatedList != null ? dIsGatedList.get(i) : false
+                ));
+            }
+            datasetsAdapter.notifyDataSetChanged();
+        }
+
+        // Tab + status restore (defaults: Models tab, not-searched titles).
+        hasSearched = savedInstanceState.getBoolean(STATE_HAS_SEARCHED, false);
+        lastQuery = savedInstanceState.getString(STATE_LAST_QUERY, "");
+        modelsStatus = savedInstanceState.getString(STATE_MODELS_STATUS, "");
+        datasetsStatus = savedInstanceState.getString(STATE_DATASETS_STATUS, "");
+        int restoredTab = savedInstanceState.getInt(STATE_TAB_INDEX, 0);
+        if (restoredTab != 0 && restoredTab != 1) {
+            restoredTab = 0;
+        }
+        selectTab(restoredTab);
+        // selectTab() showed the stored per-type status; restore the exact
+        // readout line that was on screen before rotation.
+        statusText.setText(status);
     }
 
     @Override

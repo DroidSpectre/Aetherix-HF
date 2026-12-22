@@ -1,31 +1,31 @@
 # Aetherix-HF
 
-**A Hugging Face model downloader for Android — browse, search, and download model files on-device.**
+**A Hugging Face model & dataset downloader for Android — browse, search (general: models + datasets in tabs), and download files on-device.**
 
-**For phone owners who want models on the phone:** Aetherix-HF finds
-Hugging Face models and downloads the files you pick — all shards,
-tokenizer, configs — straight to your Downloads folder. Public models
+**For phone owners who want models (and datasets) on the phone:** Aetherix-HF finds
+Hugging Face models and datasets and downloads the files you pick — all shards,
+tokenizer, configs, parquet files — straight to your Downloads folder. Public repos
 work with no account or token; add an optional token only for gated
-models that require it.
+repos that require it.
 
-![Version](https://img.shields.io/badge/version-0.3.12%2B15-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.0%2B16-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.3.12+15`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.12%2B15)
-> — download `Aetherix-HF-v0.3.12+15.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.4.0+16`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.0%2B16)
+> — download `Aetherix-HF-v0.4.0+16.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.3.12` (`versionCode=15`)
+Package: `com.aetherix.hf` · Version: `0.4.0` (`versionCode=16`)
 
 ## Why use it
 
-- Search Hugging Face models by keyword; browse downloads, tags, pipeline, library, and last-modified metadata.
+- One general search across Hugging Face (models + datasets together, split into Models/Datasets tabs); browse downloads, tags, pipeline/task, library, and last-modified metadata.
 - Inspect a model's files and download exactly the files you need — **multi-select** checkboxes enqueue many files at once (sharded models: every shard + config/tokenizer), via Android DownloadManager.
 - Works with **no token** for public models; paste an optional `HF_TOKEN` in Settings only for gated/authenticated access.
 - Single-activity, dependency-light app (one vendored `org.json` jar).
 
 ## Status
 
-- Version: **0.3.12** (`versionCode=15`) — reusable-pipeline rebuild of the `v0.02` line (stamps were stuck at `1.0/1` in `module.toml`); see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.3.12+15` — `Aetherix-HF-v0.3.12+15.apk` (SHA-256 `e73b80dd5859bdbba658f6cccb2cb9f2ce5855e6ee825b3e858761d0dc8b8862`) and `Aetherix-HF-v0.3.12+15-source.tar.gz`
+- Version: **0.4.0** (`versionCode=16`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`); see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.4.0+16` — `Aetherix-HF-v0.4.0+16.apk` and `Aetherix-HF-v0.4.0+16-source.tar.gz` (SHA-256 in the release `SHA256SUMS`)
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Works on Android 5+ (API 21+) phones with internet; tested on current Samsung devices.
 
@@ -33,14 +33,14 @@ Package: `com.aetherix.hf` · Version: `0.3.12` (`versionCode=15`)
 
 ## What it does
 
-- Searches `huggingface.co/api/models?search=…` and lists results (`MainActivity` + `ModelsAdapter`).
-- Opens a model (`/api/models/<id>?blobs=true`): shows files/sizes; gated/private models prompt for a token.
-- Downloads via `DownloadManager` to `Downloads/hf-models/<owner>/<repo>/<file>` (nested); the optional token is sent as `Authorization: Bearer …` on API and resolve/download requests.
+- Searches `huggingface.co/api/models?search=…` **and** `huggingface.co/api/datasets?search=…` in parallel and lists results in Models/Datasets tabs under the status line (`MainActivity` + `ModelsAdapter`).
+- Opens a repo (`/api/models/<id>?blobs=true` or `/api/datasets/<id>?blobs=true`): shows files/sizes; gated/private repos prompt for a token.
+- Downloads via `DownloadManager` to `Downloads/hf-models/<owner>/<repo>/<file>` for models and `Downloads/hf-datasets/<owner>/<repo>/<file>` for datasets (both nested, preserving repo-relative paths); the optional token is sent as `Authorization: Bearer …` on API and resolve/download requests.
 - Settings dialog stores the token AES-256-GCM-encrypted via `TokenStore` (Android Keystore), never displayed after saving; empty Save keeps it, **Clear token** removes it. **Token storage caveat:** it is plaintext at rest (app-private sandbox only — no root/other-app access, but not Keystore-encrypted). Clear it in Settings when done; LatchKey-style Keystore wrapping is a possible future hardening. Never share a token with anyone, and never enter one you did not create for this app.
 
 ## Install
 
-1. Download `Aetherix-HF-v0.3.12+15.apk` from the [v0.3.12+15 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.3.12%2B15) and verify:
+1. Download `Aetherix-HF-v0.4.0+16.apk` from the [v0.4.0+16 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.0%2B16) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.3.12+15.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.4.0+16.apk | head -n 3
 ```
 
 ## Components
@@ -95,9 +95,10 @@ aapt2 dump badging Aetherix-HF-v0.3.12+15.apk | head -n 3
 
 | Symptom | Check |
 |---|---|
-| `401` / gated prompt | Model needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
+| `401` / gated prompt | Repo needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
 | Download fails | Network permission + connectivity; pick a file, not the repo root; retry |
 | Won't install over `v0.02` | Signer changed — uninstall old app first (see Status note) |
+| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.0+ if on an older build |
 | GitHub push rejected | Load `github-guardrails` (LatchKey toolkit) — see LatchKey `docs/github-toolkit/07-troubleshooting.md` |
 
 ## License
