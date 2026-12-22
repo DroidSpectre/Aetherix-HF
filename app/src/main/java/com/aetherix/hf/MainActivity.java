@@ -65,11 +65,24 @@ public class MainActivity extends Activity {
     private EditText searchEdit;
     private Button searchButton;
     private ListView modelsListView;
+    private ListView datasetsListView;
+    private Button tabModelsButton;
+    private Button tabDatasetsButton;
     private ProgressBar loadingProgress;
     private TextView statusText;
 
     private List<HfRepo> modelsList;
+    private List<HfRepo> datasetsList;
     private ModelsAdapter modelsAdapter;
+    private ModelsAdapter datasetsAdapter;
+
+    // Tab state: 0 = Models, 1 = Datasets. Default Models preserves the
+    // pre-tabs behavior (models only, no tab concept).
+    private int selectedTab = 0;
+    private boolean hasSearched = false;
+    private String lastQuery = "";
+    private String modelsStatus = "";
+    private String datasetsStatus = "";
 
     private ExecutorService executor;
     private Handler mainHandler;
@@ -112,8 +125,11 @@ public class MainActivity extends Activity {
         setupListeners();
 
         modelsList = new ArrayList<HfRepo>();
+        datasetsList = new ArrayList<HfRepo>();
         modelsAdapter = new ModelsAdapter(this, modelsList);
+        datasetsAdapter = new ModelsAdapter(this, datasetsList);
         modelsListView.setAdapter(modelsAdapter);
+        datasetsListView.setAdapter(datasetsAdapter);
 
         if (savedInstanceState != null) {
             restoreInstanceState(savedInstanceState);
@@ -235,8 +251,58 @@ public class MainActivity extends Activity {
         searchEdit = findViewById(R.id.searchEdit);
         searchButton = findViewById(R.id.searchButton);
         modelsListView = findViewById(R.id.modelsListView);
+        datasetsListView = findViewById(R.id.datasetsListView);
+        tabModelsButton = findViewById(R.id.tabModels);
+        tabDatasetsButton = findViewById(R.id.tabDatasets);
         loadingProgress = findViewById(R.id.loadingProgress);
         statusText = findViewById(R.id.statusText);
+    }
+
+    // Apply tab visibility + selected styling + status for the active tab.
+    // Switching tabs never re-fetches: both lists are already in memory.
+    // Status shown is the stored per-type outcome (combined line right
+    // after a search; per-type text after switching).
+    private void selectTab(int index) {
+        selectedTab = index;
+        boolean modelsActive = index == 0;
+        if (modelsListView != null) {
+            modelsListView.setVisibility(modelsActive ? View.VISIBLE : View.GONE);
+        }
+        if (datasetsListView != null) {
+            datasetsListView.setVisibility(modelsActive ? View.GONE : View.VISIBLE);
+        }
+        styleTabButton(tabModelsButton, modelsActive);
+        styleTabButton(tabDatasetsButton, !modelsActive);
+        updateTabTitles();
+        if (hasSearched) {
+            statusText.setText(modelsActive ? modelsStatus : datasetsStatus);
+        }
+    }
+
+    private void styleTabButton(Button button, boolean selected) {
+        if (button == null) return;
+        if (selected) {
+            button.setBackgroundColor(getResources().getColor(R.color.hf_yellow, getTheme()));
+            button.setTextColor(getResources().getColor(R.color.hf_text_on_yellow, getTheme()));
+        } else {
+            button.setBackgroundColor(getResources().getColor(R.color.hf_card_background, getTheme()));
+            button.setTextColor(getResources().getColor(R.color.hf_text_secondary, getTheme()));
+        }
+    }
+
+    private void updateTabTitles() {
+        if (tabModelsButton == null || tabDatasetsButton == null) return;
+        if (hasSearched) {
+            tabModelsButton.setText("Models (" + modelsList.size() + ")");
+            tabDatasetsButton.setText("Datasets (" + datasetsList.size() + ")");
+        } else {
+            tabModelsButton.setText(R.string.tab_models);
+            tabDatasetsButton.setText(R.string.tab_datasets);
+        }
+    }
+
+    private static String plural(int count, String singular, String pluralForm) {
+        return count + " " + (count == 1 ? singular : pluralForm);
     }
 
     private void setupListeners() {
@@ -258,6 +324,37 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        if (datasetsListView != null) {
+            datasetsListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+                @Override
+                public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                    HfRepo dataset = datasetsList.get(position);
+                    fetchModelFiles(dataset);
+                }
+            });
+        }
+
+        if (tabModelsButton != null) {
+            tabModelsButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectedTab != 0) selectTab(0);
+                }
+            });
+        }
+
+        if (tabDatasetsButton != null) {
+            tabDatasetsButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (selectedTab != 1) selectTab(1);
+                }
+            });
+        }
+
+        // Initial tab state (Models active, bare titles before any search).
+        selectTab(0);
     }
 
     private void performSearch() {
@@ -276,25 +373,51 @@ public class MainActivity extends Activity {
         statusText.setText("Searching...");
         setLoadingState(true);
 
+        // General search: query BOTH endpoints concurrently (pool size 2,
+        // one slot each). Results join on the main thread; each type fills
+        // its own tab and carries its own outcome string so switching tabs
+        // re-renders the right status without re-fetching.
+        final java.util.concurrent.CountDownLatch latch =
+                new java.util.concurrent.CountDownLatch(2);
+        final SearchResult[] results = new SearchResult[2];
+        results[0] = new SearchResult();
+        results[0].repos = new ArrayList<HfRepo>();
+        results[1] = new SearchResult();
+        results[1].repos = new ArrayList<HfRepo>();
+
+        final HfRepo.RepoType[] types = {
+                HfRepo.RepoType.MODEL, HfRepo.RepoType.DATASET
+        };
+        for (int t = 0; t < types.length; t++) {
+            final int slot = t;
+            executor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        results[slot] = searchRepos(query, types[slot]);
+                    } catch (Exception e) {
+                        SearchResult failed = new SearchResult();
+                        failed.repos = new ArrayList<HfRepo>();
+                        failed.errorMessage = "Error: " + e.getMessage();
+                        results[slot] = failed;
+                    } finally {
+                        latch.countDown();
+                    }
+                }
+            });
+        }
+
         executor.execute(new Runnable() {
             @Override
             public void run() {
-                final SearchResult result = searchModels(query);
+                try {
+                    latch.await();
+                } catch (InterruptedException ignored) {
+                }
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (result.rateLimited) {
-                            statusText.setText(result.errorMessage);
-                        } else if (result.errorMessage != null) {
-                            statusText.setText(result.errorMessage);
-                        } else if (result.models.isEmpty()) {
-                            statusText.setText("No models found for \"" + query + "\".");
-                        } else {
-                            modelsList.clear();
-                            modelsList.addAll(result.models);
-                            modelsAdapter.notifyDataSetChanged();
-                            statusText.setText("Found " + result.models.size() + " models.");
-                        }
+                        applySearchResults(query, results[0], results[1]);
                         setLoadingState(false);
                         if (searchButton != null) {
                             searchButton.setEnabled(true);
@@ -303,6 +426,61 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    // Join the two endpoint outcomes into lists + tabs + status.
+    // A failed/empty endpoint never blanks the other tab: its list clears
+    // and its stored status carries the error/empty text for its tab.
+    private void applySearchResults(final String query,
+                                    final SearchResult modelsResult,
+                                    final SearchResult datasetsResult) {
+        hasSearched = true;
+        lastQuery = query;
+
+        modelsList.clear();
+        datasetsList.clear();
+        if (modelsResult.errorMessage == null && !modelsResult.rateLimited) {
+            modelsList.addAll(modelsResult.repos);
+        }
+        if (datasetsResult.errorMessage == null && !datasetsResult.rateLimited) {
+            datasetsList.addAll(datasetsResult.repos);
+        }
+        modelsAdapter.notifyDataSetChanged();
+        datasetsAdapter.notifyDataSetChanged();
+
+        modelsStatus = perTypeStatus("models", "model", modelsResult, query);
+        datasetsStatus = perTypeStatus("datasets", "dataset", datasetsResult, query);
+
+        // Land on Models (pre-tabs behavior) with the combined readout.
+        selectedTab = 0;
+        selectTab(0);
+
+        if (modelsResult.rateLimited && datasetsResult.rateLimited) {
+            statusText.setText(modelsResult.errorMessage);
+        } else if (modelsResult.rateLimited || modelsResult.errorMessage != null) {
+            // Models failed but datasets may hold results: combined line
+            // names the models failure and the dataset count.
+            statusText.setText("Found " + plural(datasetsList.size(), "dataset", "datasets")
+                    + " · " + modelsStatus);
+        } else if (datasetsResult.rateLimited || datasetsResult.errorMessage != null) {
+            statusText.setText("Found " + plural(modelsList.size(), "model", "models")
+                    + " · " + datasetsStatus);
+        } else {
+            statusText.setText("Found " + plural(modelsList.size(), "model", "models")
+                    + " · " + plural(datasetsList.size(), "dataset", "datasets") + ".");
+        }
+        updateTabTitles();
+    }
+
+    private static String perTypeStatus(final String pluralNoun, final String singularNoun,
+                                        final SearchResult result, final String query) {
+        if (result.rateLimited || result.errorMessage != null) {
+            return result.errorMessage != null ? result.errorMessage : "Error fetching " + pluralNoun + ".";
+        }
+        if (result.repos.isEmpty()) {
+            return "No " + pluralNoun + " found for \"" + query + "\".";
+        }
+        return "Found " + plural(result.repos.size(), singularNoun, pluralNoun) + ".";
     }
 
     private void fetchModelFiles(final HfRepo model) {
@@ -333,12 +511,18 @@ public class MainActivity extends Activity {
         });
     }
 
-    private SearchResult searchModels(String query) {
+    // Search one endpoint. Models: /api/models (modelId + pipeline_tag +
+    // library_name). Datasets: /api/datasets (id only; badge comes from the
+    // first task_categories: tag). Everything else is shared field mapping.
+    private SearchResult searchRepos(String query, HfRepo.RepoType type) {
         SearchResult result = new SearchResult();
-        result.models = new ArrayList<HfRepo>();
+        result.repos = new ArrayList<HfRepo>();
+
+        boolean isDataset = type == HfRepo.RepoType.DATASET;
+        String path = isDataset ? "datasets" : "models";
 
         ApiResponse response = makeApiRequest(
-            "https://huggingface.co/api/models?search=" + Uri.encode(query) +
+            "https://huggingface.co/api/" + path + "?search=" + Uri.encode(query) +
             "&sort=downloads&direction=-1&limit=" + SEARCH_LIMIT, "GET", null
         );
 
@@ -349,46 +533,54 @@ public class MainActivity extends Activity {
         }
 
         if (response.statusCode != 200) {
-            result.errorMessage = "Error fetching models: HTTP " + response.statusCode;
+            result.errorMessage = "Error fetching " + path + ": HTTP " + response.statusCode;
             return result;
         }
 
         try {
-            JSONArray modelsArray = new JSONArray(response.body);
-            List<HfRepo> models = new ArrayList<HfRepo>();
+            JSONArray itemsArray = new JSONArray(response.body);
+            List<HfRepo> repos = new ArrayList<HfRepo>();
 
-            for (int i = 0; i < modelsArray.length(); i++) {
-                JSONObject modelObj = modelsArray.getJSONObject(i);
+            for (int i = 0; i < itemsArray.length(); i++) {
+                JSONObject itemObj = itemsArray.getJSONObject(i);
 
-                String modelId = modelObj.optString("modelId", "");
-                if (TextUtils.isEmpty(modelId)) {
-                    modelId = modelObj.optString("id", "");
+                String repoId = itemObj.optString("modelId", "");
+                if (TextUtils.isEmpty(repoId)) {
+                    repoId = itemObj.optString("id", "");
                 }
 
-                int downloads = modelObj.optInt("downloads", -1);
-                String lastModified = modelObj.optString("lastModified", "");
-                String pipelineTag = modelObj.optString("pipeline_tag", "");
-                String libraryName = modelObj.optString("library_name", "");
-                int likes = modelObj.optInt("likes", -1);
-                boolean isPrivate = modelObj.optBoolean("private", false);
-                boolean isGated = modelObj.optBoolean("gated", false);
+                int downloads = itemObj.optInt("downloads", -1);
+                String lastModified = itemObj.optString("lastModified", "");
+                String libraryName = itemObj.optString("library_name", "");
+                int likes = itemObj.optInt("likes", -1);
+                boolean isPrivate = itemObj.optBoolean("private", false);
+                boolean isGated = itemObj.optBoolean("gated", false);
 
-                JSONArray tagsArray = modelObj.optJSONArray("tags");
+                JSONArray tagsArray = itemObj.optJSONArray("tags");
                 String tags = "";
+                String badgeTag = "";
                 if (tagsArray != null) {
                     StringBuilder tagsBuilder = new StringBuilder();
                     for (int j = 0; j < tagsArray.length(); j++) {
+                        String tag = tagsArray.optString(j, "");
                         if (tagsBuilder.length() > 0) tagsBuilder.append(", ");
-                        tagsBuilder.append(tagsArray.optString(j, ""));
+                        tagsBuilder.append(tag);
+                        if (isDataset && badgeTag.isEmpty()
+                                && tag.startsWith("task_categories:")) {
+                            badgeTag = tag.substring("task_categories:".length());
+                        }
                     }
                     tags = tagsBuilder.toString();
                 }
+                if (!isDataset) {
+                    badgeTag = itemObj.optString("pipeline_tag", "");
+                }
 
-                HfRepo model = new HfRepo(modelId, HfRepo.RepoType.MODEL, downloads, lastModified,
-                    tags, pipelineTag, libraryName, likes, isPrivate, isGated);
-                models.add(model);
+                HfRepo repo = new HfRepo(repoId, type, downloads, lastModified,
+                    tags, badgeTag, libraryName, likes, isPrivate, isGated);
+                repos.add(repo);
             }
-            result.models = models;
+            result.repos = repos;
         } catch (JSONException e) {
             result.errorMessage = "Error parsing response: " + e.getMessage();
         }
@@ -846,7 +1038,7 @@ public class MainActivity extends Activity {
     }
 
     private static class SearchResult {
-        List<HfRepo> models;
+        List<HfRepo> repos;
         String errorMessage;
         boolean rateLimited;
     }
