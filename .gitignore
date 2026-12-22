@@ -31,3 +31,7 @@ tools/r8.jar
 *.tmp
 .DS_Store
 __pycache__/
+
+# Agent scratch (SDD)
+.superpowers/
+.opencode/
