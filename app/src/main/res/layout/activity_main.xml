@@ -3,13 +3,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:padding="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="12dp">
+        android:layout_marginBottom="8dp">
 
         <EditText
             android:id="@+id/searchEdit"
@@ -19,7 +19,7 @@
             android:hint="@string/search_hint"
             android:inputType="text"
             android:imeOptions="actionSearch"
-            android:padding="12dp"
+            android:padding="8dp"
             android:background="@drawable/editbox_background"
             android:textColor="@color/hf_text_primary"
             android:textColorHint="@color/hf_text_secondary" />
@@ -28,8 +28,14 @@
             android:id="@+id/searchButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minHeight="0dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
             android:text="@string/search_button"
-            android:layout_marginLeft="8dp" />
+            android:textSize="14sp"
+            android:layout_marginLeft="4dp" />
     </LinearLayout>
 
     <ProgressBar
@@ -47,21 +53,48 @@
         android:textColor="@color/hf_text_primary"
         android:textSize="14sp"
         android:gravity="center"
-        android:layout_marginBottom="8dp"
-        android:padding="4dp" />
+        android:layout_marginBottom="4dp"
+        android:padding="2dp" />
+
+    <!-- Tags of the day (populated by fetchDailyTags): top-5 trending task
+         tags per type, frequency-ranked over the top-25 trending repos.
+         Tapping a tag fills the search box and runs the general search.
+         Rows are GONE until data arrives (offline/failed fetch = no rows,
+         no layout change). -->
+    <LinearLayout
+        android:id="@+id/modelTagsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/datasetTagsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/tabBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="4dp">
 
         <Button
             android:id="@+id/tabModels"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:minHeight="0dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textSize="12sp"
             android:text="@string/tab_models" />
 
         <Button
@@ -69,8 +102,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:minHeight="0dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textSize="12sp"
             android:text="@string/tab_datasets"
-            android:layout_marginLeft="8dp" />
+            android:layout_marginLeft="4dp" />
     </LinearLayout>
 
     <ListView

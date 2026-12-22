@@ -24,6 +24,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.Toast;
 
@@ -38,7 +39,11 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -84,6 +89,8 @@ public class MainActivity extends Activity {
     private Button tabDatasetsButton;
     private ProgressBar loadingProgress;
     private TextView statusText;
+    private LinearLayout modelTagsRow;
+    private LinearLayout datasetTagsRow;
 
     private List<HfRepo> modelsList;
     private List<HfRepo> datasetsList;
@@ -137,6 +144,7 @@ public class MainActivity extends Activity {
 
         initializeViews();
         setupListeners();
+        fetchDailyTags();
 
         modelsList = new ArrayList<HfRepo>();
         datasetsList = new ArrayList<HfRepo>();
@@ -371,6 +379,8 @@ public class MainActivity extends Activity {
         tabDatasetsButton = findViewById(R.id.tabDatasets);
         loadingProgress = findViewById(R.id.loadingProgress);
         statusText = findViewById(R.id.statusText);
+        modelTagsRow = findViewById(R.id.modelTagsRow);
+        datasetTagsRow = findViewById(R.id.datasetTagsRow);
     }
 
     // Apply tab visibility + selected styling + status for the active tab.
@@ -421,6 +431,132 @@ public class MainActivity extends Activity {
 
     private static String plural(int count, String singular, String pluralForm) {
         return count + " " + (count == 1 ? singular : pluralForm);
+    }
+
+    // --- Tags of the day -------------------------------------------------
+    // HF publishes no literal "tags of the day" list. Closest published
+    // signal: the trending ranking itself (sort=trendingScore, the same
+    // order the /models and /datasets pages default to). We take the top
+    // 25 trending repos per type and frequency-rank their task tags
+    // (models: pipeline_tag; datasets: first task_categories: value),
+    // keeping the top 5. Fetched once on launch; any failure leaves the
+    // rows GONE (offline = no rows, no layout change, no error noise).
+    // Tapping a tag fills the search box and runs the general search.
+    private static final int TAGS_PER_ROW = 5;
+    private static final int TRENDING_SAMPLE = 25;
+
+    private void fetchDailyTags() {
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<String> modelTags = fetchTrendingTags(false);
+                final List<String> datasetTags = fetchTrendingTags(true);
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        populateTagRow(modelTagsRow, modelTags);
+                        populateTagRow(datasetTagsRow, datasetTags);
+                    }
+                });
+            }
+        });
+    }
+
+    private List<String> fetchTrendingTags(boolean isDataset) {
+        List<String> result = new ArrayList<String>();
+        try {
+            String path = isDataset ? "datasets" : "models";
+            ApiResponse response = makeApiRequest(
+                "https://huggingface.co/api/" + path
+                        + "?sort=trendingScore&direction=-1&limit=" + TRENDING_SAMPLE,
+                "GET", null);
+            if (response.statusCode != 200) {
+                return result;
+            }
+            JSONArray items = new JSONArray(response.body);
+            Map<String, Integer> counts = new HashMap<String, Integer>();
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.getJSONObject(i);
+                String tag = "";
+                if (isDataset) {
+                    JSONArray tags = item.optJSONArray("tags");
+                    if (tags != null) {
+                        for (int j = 0; j < tags.length(); j++) {
+                            String t = tags.optString(j, "");
+                            if (t.startsWith("task_categories:")) {
+                                tag = t.substring("task_categories:".length());
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    tag = item.optString("pipeline_tag", "");
+                }
+                if (!tag.isEmpty()) {
+                    Integer c = counts.get(tag);
+                    counts.put(tag, c == null ? 1 : c + 1);
+                }
+            }
+            List<Map.Entry<String, Integer>> ranked =
+                    new ArrayList<Map.Entry<String, Integer>>(counts.entrySet());
+            Collections.sort(ranked, new Comparator<Map.Entry<String, Integer>>() {
+                @Override
+                public int compare(Map.Entry<String, Integer> a,
+                                   Map.Entry<String, Integer> b) {
+                    int byCount = Integer.compare(b.getValue(), a.getValue());
+                    return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
+                }
+            });
+            for (int i = 0; i < ranked.size() && i < TAGS_PER_ROW; i++) {
+                result.add(ranked.get(i).getKey());
+            }
+        } catch (Exception ignored) {
+            // Offline / HF down / parse failure: empty row stays GONE.
+            return new ArrayList<String>();
+        }
+        return result;
+    }
+
+    private void populateTagRow(LinearLayout row, List<String> tags) {
+        if (row == null || tags == null || tags.isEmpty()) {
+            if (row != null) {
+                row.setVisibility(View.GONE);
+            }
+            return;
+        }
+        row.removeAllViews();
+        for (int i = 0; i < tags.size(); i++) {
+            final String tag = tags.get(i);
+            Button chip = new Button(this);
+            chip.setText(tag);
+            chip.setTextSize(11);
+            chip.setAllCaps(false);
+            // Font-sized chip: no framework 48dp minimum height.
+            chip.setMinHeight(0);
+            chip.setMinimumHeight(0);
+            chip.setPadding(dp(6), dp(3), dp(6), dp(3));
+            chip.setBackgroundColor(getResources().getColor(R.color.hf_card_background));
+            chip.setTextColor(getResources().getColor(R.color.hf_text_primary));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, i < tags.size() - 1 ? dp(4) : 0, 0);
+            chip.setLayoutParams(lp);
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    searchEdit.setText(tag);
+                    performSearch();
+                }
+            });
+            row.addView(chip);
+        }
+        row.setVisibility(View.VISIBLE);
+    }
+
+    private int dp(int value) {
+        float scale = getResources().getDisplayMetrics().density;
+        return Math.round(value * scale);
     }
 
     private void setupListeners() {

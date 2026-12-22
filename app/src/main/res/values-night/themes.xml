@@ -29,6 +29,10 @@
     <style name="HfActionBar" parent="@android:style/Widget.Material.ActionBar">
         <item name="android:background">@color/hf_yellow</item>
         <item name="android:titleTextStyle">@style/HfActionBarTitle</item>
+        <!-- Compact bar: title-only ActionBar otherwise pads to the
+             framework minimum. Keeps the yellow identity + Settings gear
+             while returning vertical space to the content. -->
+        <item name="android:height">40dp</item>
     </style>
     <style name="HfActionBarTitle" parent="@android:style/TextAppearance.Material.Widget.ActionBar.Title">
         <item name="android:textColor">#141310</item>
