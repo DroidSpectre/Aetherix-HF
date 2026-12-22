@@ -91,6 +91,8 @@ public class MainActivity extends Activity {
     private TextView statusText;
     private LinearLayout modelTagsRow;
     private LinearLayout datasetTagsRow;
+    private android.widget.HorizontalScrollView modelTagsScroll;
+    private android.widget.HorizontalScrollView datasetTagsScroll;
 
     private List<HfRepo> modelsList;
     private List<HfRepo> datasetsList;
@@ -381,6 +383,8 @@ public class MainActivity extends Activity {
         statusText = findViewById(R.id.statusText);
         modelTagsRow = findViewById(R.id.modelTagsRow);
         datasetTagsRow = findViewById(R.id.datasetTagsRow);
+        modelTagsScroll = findViewById(R.id.modelTagsScroll);
+        datasetTagsScroll = findViewById(R.id.datasetTagsScroll);
     }
 
     // Apply tab visibility + selected styling + status for the active tab.
@@ -454,8 +458,8 @@ public class MainActivity extends Activity {
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        populateTagRow(modelTagsRow, modelTags);
-                        populateTagRow(datasetTagsRow, datasetTags);
+                        populateTagRow(modelTagsScroll, modelTagsRow, modelTags);
+                        populateTagRow(datasetTagsScroll, datasetTagsRow, datasetTags);
                     }
                 });
             }
@@ -517,10 +521,13 @@ public class MainActivity extends Activity {
         return result;
     }
 
-    private void populateTagRow(LinearLayout row, List<String> tags) {
-        if (row == null || tags == null || tags.isEmpty()) {
-            if (row != null) {
-                row.setVisibility(View.GONE);
+    // Visibility lives on the scroll container (the row itself is inside
+    // it); chips are single-line so the container height stays one chip.
+    private void populateTagRow(android.widget.HorizontalScrollView scroll,
+                                LinearLayout row, List<String> tags) {
+        if (scroll == null || row == null || tags == null || tags.isEmpty()) {
+            if (scroll != null) {
+                scroll.setVisibility(View.GONE);
             }
             return;
         }
@@ -531,6 +538,7 @@ public class MainActivity extends Activity {
             chip.setText(tag);
             chip.setTextSize(11);
             chip.setAllCaps(false);
+            chip.setSingleLine(true);
             // Font-sized chip: no framework 48dp minimum height.
             chip.setMinHeight(0);
             chip.setMinimumHeight(0);
@@ -551,7 +559,7 @@ public class MainActivity extends Activity {
             });
             row.addView(chip);
         }
-        row.setVisibility(View.VISIBLE);
+        scroll.setVisibility(View.VISIBLE);
     }
 
     private int dp(int value) {
