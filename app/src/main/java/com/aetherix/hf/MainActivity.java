@@ -270,14 +270,14 @@ public class MainActivity extends Activity {
                 modelsList.add(new HfRepo(
                     ids.get(i),
                     HfRepo.RepoType.MODEL,
-                    downloads != null ? downloads.get(i) : 0,
-                    lastModified != null ? lastModified.get(i) : "",
-                    tagsList != null ? tagsList.get(i) : "",
-                    pipelineTags != null ? pipelineTags.get(i) : "",
-                    libraryNames != null ? libraryNames.get(i) : "",
-                    likes != null ? likes.get(i) : 0,
-                    isPrivateList != null ? isPrivateList.get(i) : false,
-                    isGatedList != null ? isGatedList.get(i) : false
+                    downloads != null && i < downloads.size() ? downloads.get(i) : 0,
+                    lastModified != null && i < lastModified.size() ? lastModified.get(i) : "",
+                    tagsList != null && i < tagsList.size() ? tagsList.get(i) : "",
+                    pipelineTags != null && i < pipelineTags.size() ? pipelineTags.get(i) : "",
+                    libraryNames != null && i < libraryNames.size() ? libraryNames.get(i) : "",
+                    likes != null && i < likes.size() ? likes.get(i) : 0,
+                    i < isPrivateList.size() ? isPrivateList.get(i) : false,
+                    i < isGatedList.size() ? isGatedList.get(i) : false
                 ));
             }
             modelsAdapter.notifyDataSetChanged();
@@ -305,14 +305,14 @@ public class MainActivity extends Activity {
                 datasetsList.add(new HfRepo(
                     dIds.get(i),
                     HfRepo.RepoType.DATASET,
-                    dDownloads != null ? dDownloads.get(i) : 0,
-                    dLastModified != null ? dLastModified.get(i) : "",
-                    dTagsList != null ? dTagsList.get(i) : "",
-                    dBadgeTags != null ? dBadgeTags.get(i) : "",
-                    dLibraryNames != null ? dLibraryNames.get(i) : "",
-                    dLikes != null ? dLikes.get(i) : 0,
-                    dIsPrivateList != null ? dIsPrivateList.get(i) : false,
-                    dIsGatedList != null ? dIsGatedList.get(i) : false
+                    dDownloads != null && i < dDownloads.size() ? dDownloads.get(i) : 0,
+                    dLastModified != null && i < dLastModified.size() ? dLastModified.get(i) : "",
+                    dTagsList != null && i < dTagsList.size() ? dTagsList.get(i) : "",
+                    dBadgeTags != null && i < dBadgeTags.size() ? dBadgeTags.get(i) : "",
+                    dLibraryNames != null && i < dLibraryNames.size() ? dLibraryNames.get(i) : "",
+                    dLikes != null && i < dLikes.size() ? dLikes.get(i) : 0,
+                    i < dIsPrivateList.size() ? dIsPrivateList.get(i) : false,
+                    i < dIsGatedList.size() ? dIsGatedList.get(i) : false
                 ));
             }
             datasetsAdapter.notifyDataSetChanged();
