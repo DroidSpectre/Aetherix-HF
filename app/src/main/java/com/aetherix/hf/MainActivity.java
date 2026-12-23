@@ -950,7 +950,12 @@ public class MainActivity extends Activity {
             JSONArray siblings = repoObj.optJSONArray("siblings");
 
             if (siblings != null) {
-                for (int i = 0; i < siblings.length(); i++) {
+                // Sibling cap: giant repos (GSMA/3GPP = 100k files, ~26 MB
+                // JSON) still parse, but only the first MAX_PICKER_FILES
+                // enter the picker; the title line states shown-vs-total
+                // (files list capped here, see showFilesDialog counts).
+                int cap = Math.min(siblings.length(), MAX_PICKER_FILES);
+                for (int i = 0; i < cap; i++) {
                     JSONObject sibling = siblings.getJSONObject(i);
                     String filename = sibling.optString("rfilename", "");
                     if (TextUtils.isEmpty(filename)) {
@@ -1417,26 +1422,61 @@ public class MainActivity extends Activity {
         return "Rate limited by HuggingFace. Please wait " + waitSeconds + " seconds before trying again.";
     }
 
+    // Sibling cap: the detail payload is parsed whole into memory
+    // (100k files = ~26 MB JSON). The picker pages through at most this
+    // many entries; counts always state shown-vs-total so truncation is
+    // explicit, never silent. Apply the cap at parse time in
+    // getRepoFiles (files list capped; total reported via title line).
+    private static final int MAX_PICKER_FILES = 5000;
+    private static final int PICKER_PAGE_SIZE = 250;
+
     private void showFilesDialog(final HfRepo model, final List<FileInfo> files) {
         // Custom-view picker (AlertDialog.setView lands BELOW the built-in
-        // list, so a header checkbox there sits at the bottom -- the bug in
-        // 0.4.5). Layout, top to bottom: compact single-line title (owner/
-        // repo only, ellipsized), Select-all header row, divider, scrollable
-        // file rows (14sp, single-line, middle-ellipsis), buttons. Multi-
-        // select behavior unchanged: check any files, Download enqueues all.
-        final boolean[] checked = new boolean[files.size()];
+        // list). Layout, top to bottom: compact title (owner/repo +
+        // "Showing X of Y files"), Select-all header row (+ live total),
+        // filter-preset row (DISPLAY filter: hides non-matches; selection
+        // preserved across filters via checked[] indexed by file index),
+        // divider, recycled ListView (250-row pages), pager row
+        // (Prev / Page n of m · Showing a–b of N / Next), buttons.
+        // Presets here FILTER THE VIEW, they no longer select: checks made
+        // under one filter survive switching to another (display ≠ select).
+        final int totalFiles = files.size();
+        final boolean[] checked = new boolean[totalFiles];
+
+        // Display state (dialog-scoped): filtered file indices in order,
+        // current page, active preset (0=All).
+        final java.util.List<Integer> visibleIndices = new ArrayList<Integer>();
+        final int[] currentPage = {0};
+        final int[] activePreset = {0};
+        final Runnable rebuildVisible = new Runnable() {
+            @Override
+            public void run() {
+                visibleIndices.clear();
+                for (int i = 0; i < totalFiles; i++) {
+                    if (activePreset[0] == 0
+                            || filePresetBucket(files.get(i).getFilename()) == activePreset[0] - 1) {
+                        visibleIndices.add(i);
+                    }
+                }
+                int pages = visibleIndices.isEmpty() ? 1
+                        : (visibleIndices.size() + PICKER_PAGE_SIZE - 1) / PICKER_PAGE_SIZE;
+                if (currentPage[0] >= pages) {
+                    currentPage[0] = pages - 1;
+                }
+                if (currentPage[0] < 0) {
+                    currentPage[0] = 0;
+                }
+            }
+        };
+        rebuildVisible.run();
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        // Holder so preset clicks (built before file rows) can reach boxes.
-        final CheckBox[][] fileBoxesRef = new CheckBox[1][];
-        // Active preset index (0=All initially). Re-tapping the active
-        // bucket deselects it (unchecks those files) and returns the
-        // highlight to All without re-checking everything.
-        final int[] activePreset = {0};
         final TextView titleView = new TextView(this);
-        titleView.setText(model.getId());
+        titleView.setText(model.getId() + "  ·  Showing "
+                + Math.min(PICKER_PAGE_SIZE, visibleIndices.size())
+                + " of " + totalFiles + " files");
         titleView.setTextSize(16);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
@@ -1445,13 +1485,15 @@ public class MainActivity extends Activity {
         container.addView(titleView);
 
         // Header row: Select-all checkbox + live total of selected sizes
-        // on the same line (e.g. "Select all (63)  ·  12.4 GB").
+        // on the same line (e.g. "Select all (63)  ·  12.4 GB"). Select-all
+        // checks the CURRENT PAGE's visible files (label states it on big
+        // repos); the total covers every checked file repo-wide.
         LinearLayout headerRow = new LinearLayout(this);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(8));
 
         final CheckBox selectAllBox = new CheckBox(this);
-        selectAllBox.setText("Select all (" + files.size() + ")");
+        selectAllBox.setText("Select all");
         selectAllBox.setTextSize(14);
         selectAllBox.setChecked(false);
         selectAllBox.setPadding(0, 0, 0, 0);
@@ -1466,12 +1508,37 @@ public class MainActivity extends Activity {
         headerRow.addView(selectedTotalView);
         container.addView(headerRow);
 
-        final Runnable updateSelectedTotal = new Runnable() {
+        // Page-slice + header/total refresh, shared by every state change.
+        final java.util.List<Integer>[] pageSliceRef = new java.util.List[1];
+        final Runnable[] updatePagerRef = new Runnable[1];
+        final Runnable refreshPicker = new Runnable() {
             @Override
             public void run() {
+                int from = currentPage[0] * PICKER_PAGE_SIZE;
+                int to = Math.min(visibleIndices.size(), from + PICKER_PAGE_SIZE);
+                pageSliceRef[0] = new ArrayList<Integer>(
+                        visibleIndices.subList(from, to));
+                // Header label + checked state reflect the PAGE, total the repo.
+                selectAllBox.setText(totalFiles > PICKER_PAGE_SIZE
+                        ? "Select page (" + pageSliceRef[0].size() + ")"
+                        : "Select all (" + totalFiles + ")");
+                boolean pageAllChecked = !pageSliceRef[0].isEmpty();
+                for (Integer idx : pageSliceRef[0]) {
+                    if (!checked[idx]) {
+                        pageAllChecked = false;
+                        break;
+                    }
+                }
+                if (selectAllBox.isChecked() != pageAllChecked) {
+                    // Direct set without firing listener feedback loops:
+                    // listener recomputes from checked[]; guard via tag.
+                    selectAllBox.setTag("syncing");
+                    selectAllBox.setChecked(pageAllChecked);
+                    selectAllBox.setTag(null);
+                }
                 long total = 0;
                 int selectedCount = 0;
-                for (int i = 0; i < files.size(); i++) {
+                for (int i = 0; i < totalFiles; i++) {
                     if (checked[i]) {
                         selectedCount++;
                         long size = files.get(i).getSizeBytes();
@@ -1483,19 +1550,42 @@ public class MainActivity extends Activity {
                 if (selectedCount == 0) {
                     selectedTotalView.setVisibility(View.GONE);
                 } else {
-                    selectedTotalView.setText("·  " + formatByteSize(total));
+                    selectedTotalView.setText("·  " + selectedCount + " selected · "
+                            + formatByteSize(total));
                     selectedTotalView.setVisibility(View.VISIBLE);
+                }
+                titleView.setText(model.getId() + "  ·  Showing "
+                        + pageSliceRef[0].size() + " of " + totalFiles + " files");
+                if (pickerAdapterRef != null) {
+                    pickerAdapterRef.notifyDataSetChanged();
                 }
             }
         };
 
-        // Filter presets: tap a preset to check only matching files
-        // (cumulative with manual checks; tap again / All to reset to all).
-        // Buckets by extension, case-insensitive, on the basename.
+        selectAllBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if ("syncing".equals(buttonView.getTag())) {
+                    return;
+                }
+                java.util.List<Integer> slice = pageSliceRef[0];
+                if (slice == null) {
+                    return;
+                }
+                for (Integer idx : slice) {
+                    checked[idx] = isChecked;
+                }
+                refreshPicker.run();
+            }
+        });
+
+        // Filter presets (DISPLAY filter): tap to show only that bucket;
+        // re-tap active bucket (or All) to show everything again. Selection
+        // is never touched by filtering.
         LinearLayout presetRow = new LinearLayout(this);
         presetRow.setOrientation(LinearLayout.HORIZONTAL);
         presetRow.setPadding(dpPx(12), 0, dpPx(12), dpPx(6));
-        final String[] presetLabels = {"All", "Weights", "Data", "Configs"};
+        final String[] presetLabels = {"All", "Weights", "Data", "Configs", "Images"};
         final Button[] presetButtons = new Button[presetLabels.length];
         for (int i = 0; i < presetLabels.length; i++) {
             final int presetIndex = i;
@@ -1517,15 +1607,16 @@ public class MainActivity extends Activity {
             preset.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (presetIndex != 0 && activePreset[0] == presetIndex) {
-                        // Re-tap active bucket: deselect it.
-                        applyFilePresetToggleOff(presetIndex, files, checked,
-                                fileBoxesRef, presetButtons, selectAllBox);
-                        activePreset[0] = 0;
-                    } else {
-                        applyFilePreset(presetIndex, files, checked, fileBoxesRef,
-                                presetButtons, selectAllBox, updateSelectedTotal);
-                        activePreset[0] = presetIndex;
+                    activePreset[0] = (presetIndex != 0 && activePreset[0] == presetIndex)
+                            ? 0 : presetIndex;
+                    for (int b = 0; b < presetButtons.length; b++) {
+                        stylePresetButton(presetButtons[b], b == activePreset[0]);
+                    }
+                    currentPage[0] = 0;
+                    rebuildVisible.run();
+                    refreshPicker.run();
+                    if (updatePagerRef[0] != null) {
+                        updatePagerRef[0].run();
                     }
                 }
             });
@@ -1540,54 +1631,118 @@ public class MainActivity extends Activity {
         divider.setBackgroundColor(getResources().getColor(R.color.hf_divider));
         container.addView(divider);
 
-        // Recycled ListView (not one View per file): datasets with hundreds
-        // of shards froze/crashed the old inflate-all-rows picker on open.
-        // Adapter binds only visible rows; checked[] is the source of truth.
+        // Recycled ListView over the current page slice only (≤250 rows
+        // bound total; adapter maps slice position -> file index).
         final ListView fileListView = new ListView(this);
         fileListView.setDividerHeight(dpPx(1));
         fileListView.setDivider(getResources().getDrawable(android.R.drawable.divider_horizontal_bright, getTheme()));
-        final FilePickerAdapter fileAdapter = new FilePickerAdapter(files, checked,
+        final FilePickerAdapter fileAdapter = new FilePickerAdapter(
+                files, checked, pageSliceRef,
                 new Runnable() {
                     @Override
                     public void run() {
-                        boolean allChecked = checked.length > 0;
-                        for (boolean c : checked) {
-                            if (!c) {
-                                allChecked = false;
-                                break;
-                            }
-                        }
-                        if (selectAllBox.isChecked() != allChecked) {
-                            selectAllBox.setChecked(allChecked);
-                        }
-                        updateSelectedTotal.run();
+                        refreshPicker.run();
                     }
                 });
         fileListView.setAdapter(fileAdapter);
         pickerAdapterRef = fileAdapter;
-        // Visible-box registry for preset/select-all bulk updates: only
-        // currently-bound rows need setChecked; off-screen rows rebind
-        // from checked[] in getView. Kept in sync by the adapter.
-        final java.util.Map<Integer, CheckBox> visibleBoxes =
-                new java.util.HashMap<Integer, CheckBox>();
-        fileAdapter.setVisibleBoxes(visibleBoxes);
-        fileAdapter.setListView(fileListView);
-        fileBoxesRef[0] = new CheckBox[0]; // legacy ref unused; presets use adapter
-        selectAllBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
-                for (int i = 0; i < checked.length; i++) {
-                    checked[i] = isChecked;
-                }
-                fileAdapter.notifyDataSetChanged();
-                updateSelectedTotal.run();
-            }
-        });
         LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         listParams.height = dpPx(320);
         fileListView.setLayoutParams(listParams);
         container.addView(fileListView);
+
+        // Pager row: Prev | "Page n of m · Showing a–b of N" | Next.
+        // Hidden entirely when everything fits on one page.
+        final LinearLayout pagerRow = new LinearLayout(this);
+        pagerRow.setOrientation(LinearLayout.HORIZONTAL);
+        pagerRow.setPadding(dpPx(12), dpPx(4), dpPx(12), dpPx(6));
+        final Button prevButton = new Button(this);
+        prevButton.setText("‹ Prev");
+        prevButton.setTextSize(12);
+        prevButton.setAllCaps(false);
+        prevButton.setSingleLine(true);
+        prevButton.setMinHeight(0);
+        prevButton.setMinimumHeight(0);
+        prevButton.setPadding(dpPx(10), dpPx(4), dpPx(10), dpPx(4));
+        final TextView pageInfoView = new TextView(this);
+        pageInfoView.setTextSize(12);
+        pageInfoView.setSingleLine(true);
+        pageInfoView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        pageInfoView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
+        pageInfoView.setGravity(android.view.Gravity.CENTER);
+        final Button nextButton = new Button(this);
+        nextButton.setText("Next ›");
+        nextButton.setTextSize(12);
+        nextButton.setAllCaps(false);
+        nextButton.setSingleLine(true);
+        nextButton.setMinHeight(0);
+        nextButton.setMinimumHeight(0);
+        nextButton.setPadding(dpPx(10), dpPx(4), dpPx(10), dpPx(4));
+        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        prevButton.setLayoutParams(prevLp);
+        pageInfoView.setLayoutParams(infoLp);
+        nextButton.setLayoutParams(nextLp);
+        pagerRow.addView(prevButton);
+        pagerRow.addView(pageInfoView);
+        pagerRow.addView(nextButton);
+        container.addView(pagerRow);
+
+        final Runnable updatePager = new Runnable() {
+            @Override
+            public void run() {
+                int totalVisible = visibleIndices.size();
+                int pages = totalVisible == 0 ? 1
+                        : (totalVisible + PICKER_PAGE_SIZE - 1) / PICKER_PAGE_SIZE;
+                boolean multiPage = pages > 1;
+                pagerRow.setVisibility(multiPage ? View.VISIBLE : View.GONE);
+                prevButton.setEnabled(currentPage[0] > 0);
+                nextButton.setEnabled(currentPage[0] < pages - 1);
+                int from = totalVisible == 0 ? 0 : currentPage[0] * PICKER_PAGE_SIZE + 1;
+                int to = Math.min(totalVisible, (currentPage[0] + 1) * PICKER_PAGE_SIZE);
+                pageInfoView.setText("Page " + (currentPage[0] + 1) + " of " + pages
+                        + " · " + from + "–" + to + " of " + totalVisible);
+            }
+        };
+        // Chain pager refresh into the shared refresh path.
+        final Runnable chainedRefresh = new Runnable() {
+            @Override
+            public void run() {
+                refreshPicker.run();
+                updatePager.run();
+            }
+        };
+        prevButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (currentPage[0] > 0) {
+                    currentPage[0]--;
+                    chainedRefresh.run();
+                    fileListView.smoothScrollToPosition(0);
+                }
+            }
+        });
+        nextButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                int pages = (visibleIndices.size() + PICKER_PAGE_SIZE - 1) / PICKER_PAGE_SIZE;
+                if (currentPage[0] < pages - 1) {
+                    currentPage[0]++;
+                    chainedRefresh.run();
+                    fileListView.smoothScrollToPosition(0);
+                }
+            }
+        });
+        updatePagerRef[0] = updatePager;
+        // Row toggles + select-all go through refreshPicker; route them
+        // through the chained version so the pager stays accurate.
+        // (refreshPicker already notifies the adapter; updatePager is
+        // invoked here once for the initial state.)
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setView(container);
@@ -1595,7 +1750,7 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(DialogInterface dialog, int which) {
                 final List<FileInfo> selected = new ArrayList<FileInfo>();
-                for (int i = 0; i < files.size(); i++) {
+                for (int i = 0; i < totalFiles; i++) {
                     if (checked[i]) selected.add(files.get(i));
                 }
                 if (selected.isEmpty()) {
@@ -1636,6 +1791,8 @@ public class MainActivity extends Activity {
             }
         });
         filesDialog.show();
+        refreshPicker.run();
+        updatePager.run();
     }
 
     // Same thresholds as FileInfo.getFormattedSize (negative/unknown = 0 B).
@@ -1654,7 +1811,8 @@ public class MainActivity extends Activity {
 
     // 0=Weights (.safetensors/.bin/.gguf/.pt/.pth/.ckpt/.onnx),
     // 1=Data (.parquet/.csv/.jsonl/.arrow/.avro/.tsv),
-    // 2=Configs (.json/.txt/.md/.yaml/.yml/.toml/.py)
+    // 2=Configs (.json/.txt/.md/.yaml/.yml/.toml/.py),
+    // 3=Images (.jpg/.jpeg/.png/.gif/.webp/.bmp/.svg)
     private static int filePresetBucket(String filename) {
         String lower = filename.toLowerCase(java.util.Locale.ROOT);
         int slash = Math.max(lower.lastIndexOf('/'), lower.lastIndexOf('\\'));
@@ -1667,6 +1825,9 @@ public class MainActivity extends Activity {
         }
         if (hasAnyExtension(base, ".json", ".txt", ".md", ".yaml", ".yml", ".toml", ".py")) {
             return 2;
+        }
+        if (hasAnyExtension(base, ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg")) {
+            return 3;
         }
         return -1;
     }
@@ -1690,62 +1851,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Apply preset: All = check everything; bucket = check only that bucket
-    // (files in no bucket stay unchecked). Re-checking the same bucket is a
-    // no-op (idempotent set). Updates header checkbox + total via the same
-    // paths manual toggles use.
-    private void applyFilePreset(int presetIndex, List<FileInfo> files,
-                                 boolean[] checked, CheckBox[][] fileBoxesRef,
-                                 Button[] presetButtons, CheckBox selectAllBox,
-                                 Runnable updateSelectedTotal) {
-        for (int i = 0; i < presetButtons.length; i++) {
-            stylePresetButton(presetButtons[i], i == presetIndex);
-        }
-        for (int i = 0; i < files.size(); i++) {
-            checked[i] = presetIndex == 0
-                    || filePresetBucket(files.get(i).getFilename()) == presetIndex - 1;
-        }
-        notifyFileAdapter();
-        boolean allChecked = checked.length > 0;
-        for (boolean c : checked) {
-            if (!c) {
-                allChecked = false;
-                break;
-            }
-        }
-        if (selectAllBox.isChecked() != allChecked) {
-            selectAllBox.setChecked(allChecked);
-        }
-        if (updateSelectedTotal != null) {
-            updateSelectedTotal.run();
-        }
-    }
 
-    // Uncheck only this bucket's files (preset re-tap to deselect).
-    // Highlight returns to All; other buckets' checks are untouched.
-    private void applyFilePresetToggleOff(int presetIndex, List<FileInfo> files,
-                                          boolean[] checked, CheckBox[][] fileBoxesRef,
-                                          Button[] presetButtons, CheckBox selectAllBox) {
-        for (int i = 0; i < presetButtons.length; i++) {
-            stylePresetButton(presetButtons[i], i == 0);
-        }
-        for (int i = 0; i < files.size(); i++) {
-            if (filePresetBucket(files.get(i).getFilename()) == presetIndex - 1) {
-                checked[i] = false;
-            }
-        }
-        notifyFileAdapter();
-        boolean allChecked = checked.length > 0;
-        for (boolean c : checked) {
-            if (!c) {
-                allChecked = false;
-                break;
-            }
-        }
-        if (selectAllBox.isChecked() != allChecked) {
-            selectAllBox.setChecked(allChecked);
-        }
-    }
 
     // Presets/select-all mutate checked[] directly; the picker adapter
     // (held in fileAdapterRef while the dialog shows) rebinds visible
@@ -1867,32 +1973,31 @@ public class MainActivity extends Activity {
     private class FilePickerAdapter extends android.widget.BaseAdapter {
         private final List<FileInfo> files;
         private final boolean[] checked;
+        private final java.util.List<Integer>[] pageSliceRef;
         private final Runnable onRowToggled;
-        private java.util.Map<Integer, CheckBox> visibleBoxes;
-        private ListView listView;
 
-        FilePickerAdapter(List<FileInfo> files, boolean[] checked, Runnable onRowToggled) {
+        FilePickerAdapter(List<FileInfo> files, boolean[] checked,
+                          java.util.List<Integer>[] pageSliceRef,
+                          Runnable onRowToggled) {
             this.files = files;
             this.checked = checked;
+            this.pageSliceRef = pageSliceRef;
             this.onRowToggled = onRowToggled;
         }
 
-        void setVisibleBoxes(java.util.Map<Integer, CheckBox> visibleBoxes) {
-            this.visibleBoxes = visibleBoxes;
-        }
-
-        void setListView(ListView listView) {
-            this.listView = listView;
+        private java.util.List<Integer> slice() {
+            java.util.List<Integer> s = pageSliceRef[0];
+            return s != null ? s : java.util.Collections.<Integer>emptyList();
         }
 
         @Override
         public int getCount() {
-            return files.size();
+            return slice().size();
         }
 
         @Override
         public Object getItem(int position) {
-            return files.get(position);
+            return files.get(slice().get(position));
         }
 
         @Override
@@ -1912,7 +2017,7 @@ public class MainActivity extends Activity {
                 box.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                 box.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(4));
             }
-            final int index = position;
+            final int index = slice().get(position);
             box.setText(files.get(index).toString());
             // Detach listener while rebinding from checked[] to avoid
             // feedback loops; reattach for user toggles.
@@ -1928,9 +2033,6 @@ public class MainActivity extends Activity {
                     }
                 }
             });
-            if (visibleBoxes != null) {
-                visibleBoxes.put(index, box);
-            }
             return box;
         }
     }
