@@ -834,7 +834,7 @@ public class MainActivity extends Activity {
                         } else if (result.files.isEmpty()) {
                             statusText.setText("No files found for this repository.");
                         } else {
-                            showFilesDialog(model, result.files);
+                            showFilesDialog(model, result.files, result.totalSiblings);
                             statusText.setText("Showing " + result.files.size() + " files.");
                         }
                         setLoadingState(false);
@@ -950,10 +950,12 @@ public class MainActivity extends Activity {
             JSONArray siblings = repoObj.optJSONArray("siblings");
 
             if (siblings != null) {
+                result.totalSiblings = siblings.length();
                 // Sibling cap: giant repos (GSMA/3GPP = 100k files, ~26 MB
                 // JSON) still parse, but only the first MAX_PICKER_FILES
-                // enter the picker; the title line states shown-vs-total
-                // (files list capped here, see showFilesDialog counts).
+                // enter the picker. totalSiblings carries the true count
+                // so the dialog can state shown-vs-total explicitly and
+                // warn when truncated (never silently show 5,000 as all).
                 int cap = Math.min(siblings.length(), MAX_PICKER_FILES);
                 for (int i = 0; i < cap; i++) {
                     JSONObject sibling = siblings.getJSONObject(i);
@@ -1430,7 +1432,8 @@ public class MainActivity extends Activity {
     private static final int MAX_PICKER_FILES = 5000;
     private static final int PICKER_PAGE_SIZE = 250;
 
-    private void showFilesDialog(final HfRepo model, final List<FileInfo> files) {
+    private void showFilesDialog(final HfRepo model, final List<FileInfo> files,
+                             final int totalSiblings) {
         // Custom-view picker (AlertDialog.setView lands BELOW the built-in
         // list). Layout, top to bottom: compact title (owner/repo +
         // "Showing X of Y files"), Select-all header row (+ live total),
@@ -1440,11 +1443,17 @@ public class MainActivity extends Activity {
         // (Prev / Page n of m · Showing a–b of N / Next), buttons.
         // Presets here FILTER THE VIEW, they no longer select: checks made
         // under one filter survive switching to another (display ≠ select).
+        // Honest counts: files = loaded (capped) slice; repoTotal = true
+        // sibling count. When capped, a banner (below) flags truncation
+        // + retrieval guidance; title/pager never present 5,000 as all.
         final int totalFiles = files.size();
+        final int repoTotal = totalSiblings > 0 ? totalSiblings : totalFiles;
+        final boolean truncated = repoTotal > totalFiles;
         final boolean[] checked = new boolean[totalFiles];
 
         // Display state (dialog-scoped): filtered file indices in order,
         // current page, active preset (0=All).
+        final String[] presetLabels = {"All", "Weights", "Data", "Configs", "Images"};
         final java.util.List<Integer> visibleIndices = new ArrayList<Integer>();
         final int[] currentPage = {0};
         final int[] activePreset = {0};
@@ -1518,10 +1527,15 @@ public class MainActivity extends Activity {
                 int to = Math.min(visibleIndices.size(), from + PICKER_PAGE_SIZE);
                 pageSliceRef[0] = new ArrayList<Integer>(
                         visibleIndices.subList(from, to));
-                // Header label + checked state reflect the PAGE, total the repo.
-                selectAllBox.setText(totalFiles > PICKER_PAGE_SIZE
-                        ? "Select page (" + pageSliceRef[0].size() + ")"
-                        : "Select all (" + totalFiles + ")");
+                // Header label reflects the FILTER + PAGE actually acted on:
+                // unfiltered single-page = "Select all (N)"; otherwise
+                // "Select page (n of m matching)" so scope is never implicit.
+                if (activePreset[0] == 0 && visibleIndices.size() <= PICKER_PAGE_SIZE) {
+                    selectAllBox.setText("Select all (" + totalFiles + ")");
+                } else {
+                    selectAllBox.setText("Select page (" + pageSliceRef[0].size()
+                            + " of " + visibleIndices.size() + " matching)");
+                }
                 boolean pageAllChecked = !pageSliceRef[0].isEmpty();
                 for (Integer idx : pageSliceRef[0]) {
                     if (!checked[idx]) {
@@ -1554,8 +1568,11 @@ public class MainActivity extends Activity {
                             + formatByteSize(total));
                     selectedTotalView.setVisibility(View.VISIBLE);
                 }
-                titleView.setText(model.getId() + "  ·  Showing "
-                        + pageSliceRef[0].size() + " of " + totalFiles + " files");
+                titleView.setText(model.getId() + "  \u00b7  "
+                        + (activePreset[0] == 0 ? "" : presetLabels[activePreset[0]] + ": ")
+                        + pageSliceRef[0].size() + " shown of " + visibleIndices.size()
+                        + " matching (" + totalFiles + " loaded"
+                        + (truncated ? " of " + repoTotal + " in repo)" : ")"));
                 if (pickerAdapterRef != null) {
                     pickerAdapterRef.notifyDataSetChanged();
                 }
@@ -1585,7 +1602,6 @@ public class MainActivity extends Activity {
         LinearLayout presetRow = new LinearLayout(this);
         presetRow.setOrientation(LinearLayout.HORIZONTAL);
         presetRow.setPadding(dpPx(12), 0, dpPx(12), dpPx(6));
-        final String[] presetLabels = {"All", "Weights", "Data", "Configs", "Images"};
         final Button[] presetButtons = new Button[presetLabels.length];
         for (int i = 0; i < presetLabels.length; i++) {
             final int presetIndex = i;
@@ -2045,6 +2061,7 @@ public class MainActivity extends Activity {
 
     private static class ModelDetailResult {
         List<FileInfo> files;
+        int totalSiblings; // true repo file count (may exceed files.size() when capped)
         String errorMessage;
         boolean rateLimited;
     }
