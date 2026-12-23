@@ -31,6 +31,9 @@ import android.widget.CheckBox;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
+import android.util.JsonReader;
+import android.util.JsonToken;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -926,13 +929,138 @@ public class MainActivity extends Activity {
     private ModelDetailResult getRepoFiles(final HfRepo repo) {
         ModelDetailResult result = new ModelDetailResult();
         result.files = new ArrayList<FileInfo>();
+        result.totalSiblings = 0;
 
         boolean isDataset = repo.getType() == HfRepo.RepoType.DATASET;
         String path = isDataset ? "datasets" : "models";
+        String urlString = "https://huggingface.co/api/" + path + "/"
+                + repo.getId() + "?blobs=true";
 
-        ApiResponse response = makeApiRequest(
-            "https://huggingface.co/api/" + path + "/" + repo.getId() + "?blobs=true", "GET", null
-        );
+        // Streaming path: JsonReader pulls tokens straight off the wire,
+        // emitting FileInfo as siblings stream by. Peak memory stays flat
+        // (one entry + reader buffer) instead of body-string + object tree
+        // (GSMA/3GPP: ~26 MB JSON -> tens of MB heap before the cap).
+        // Cap still applies to what ENTERS the picker; totalSiblings is
+        // the true count (counted as we stream, including past-cap entries
+        // we skip storing). Falls back to the legacy whole-body parse if
+        // streaming fails (e.g. reader unavailable shape).
+        ModelDetailResult streamed = tryStreamRepoFiles(urlString, result);
+        if (streamed != null) {
+            return streamed;
+        }
+        return getRepoFilesLegacy(urlString, result);
+    }
+
+    // Returns result on success (200 + parsed), null to signal fallback.
+    // Rate-limit (429) is terminal: returned in-place, never falls back.
+    private ModelDetailResult tryStreamRepoFiles(String urlString, ModelDetailResult result) {
+        if (!isAllowedHfUrl(urlString)) {
+            return null;
+        }
+        HttpURLConnection connection = null;
+        JsonReader reader = null;
+        try {
+            URL url = new URL(urlString);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(CONNECT_TIMEOUT);
+            connection.setReadTimeout(READ_TIMEOUT);
+            connection.setRequestProperty("User-Agent", USER_AGENT);
+            connection.setRequestProperty("Accept", "application/json");
+            if (!TextUtils.isEmpty(hfToken)) {
+                connection.setRequestProperty("Authorization", "Bearer " + hfToken);
+            }
+            int status = connection.getResponseCode();
+            if (status == 429) {
+                ApiResponse rate = new ApiResponse();
+                rate.retryAfterHeader = connection.getHeaderField("Retry-After");
+                rate.rateLimitHeader = connection.getHeaderField("X-RateLimit-Remaining");
+                result.rateLimited = true;
+                result.errorMessage = formatRateLimitMessage(rate);
+                return result;
+            }
+            if (status != 200) {
+                result.errorMessage = "Error fetching repository details: HTTP " + status;
+                return result;
+            }
+            reader = new JsonReader(new InputStreamReader(
+                    connection.getInputStream(), "UTF-8"));
+            parseSiblingsStreaming(reader, result);
+            return result;
+        } catch (Exception e) {
+            // Any streaming failure (IO mid-body, malformed token stream):
+            // discard partial results and let the legacy path retry whole.
+            result.files.clear();
+            result.totalSiblings = 0;
+            return null;
+        } finally {
+            try {
+                if (reader != null) {
+                    reader.close();
+                }
+            } catch (IOException ignored) {
+            }
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    // Token-stream walk: top-level object -> find "siblings" array ->
+    // per-entry {rfilename|filename, size}. Everything else skipped via
+    // skipValue (cardData/description/tags trees never materialize).
+    private void parseSiblingsStreaming(JsonReader reader, ModelDetailResult result)
+            throws IOException {
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String name = reader.nextName();
+            if ("siblings".equals(name)) {
+                if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                    reader.beginArray();
+                    while (reader.hasNext()) {
+                        String filename = "";
+                        String fallbackName = "";
+                        long size = -1;
+                        reader.beginObject();
+                        while (reader.hasNext()) {
+                            String field = reader.nextName();
+                            if ("rfilename".equals(field)) {
+                                filename = reader.nextString();
+                            } else if ("filename".equals(field)) {
+                                fallbackName = reader.nextString();
+                            } else if ("size".equals(field)) {
+                                if (reader.peek() == JsonToken.NUMBER) {
+                                    size = reader.nextLong();
+                                } else {
+                                    reader.skipValue();
+                                }
+                            } else {
+                                reader.skipValue();
+                            }
+                        }
+                        reader.endObject();
+                        result.totalSiblings++;
+                        String chosen = filename.isEmpty() ? fallbackName : filename;
+                        if (!chosen.isEmpty()
+                                && result.files.size() < MAX_PICKER_FILES) {
+                            result.files.add(new FileInfo(chosen, size));
+                        }
+                    }
+                    reader.endArray();
+                } else {
+                    reader.skipValue();
+                }
+            } else {
+                reader.skipValue();
+            }
+        }
+        reader.endObject();
+    }
+
+    // Legacy whole-body parse (fallback): retained verbatim from pre-0.4.12
+    // so any streaming surprise degrades to the known-good path, not an error.
+    private ModelDetailResult getRepoFilesLegacy(String urlString, ModelDetailResult result) {
+        ApiResponse response = makeApiRequest(urlString, "GET", null);
 
         if (response.statusCode == 429) {
             result.rateLimited = true;
@@ -951,11 +1079,6 @@ public class MainActivity extends Activity {
 
             if (siblings != null) {
                 result.totalSiblings = siblings.length();
-                // Sibling cap: giant repos (GSMA/3GPP = 100k files, ~26 MB
-                // JSON) still parse, but only the first MAX_PICKER_FILES
-                // enter the picker. totalSiblings carries the true count
-                // so the dialog can state shown-vs-total explicitly and
-                // warn when truncated (never silently show 5,000 as all).
                 int cap = Math.min(siblings.length(), MAX_PICKER_FILES);
                 for (int i = 0; i < cap; i++) {
                     JSONObject sibling = siblings.getJSONObject(i);
