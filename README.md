@@ -51,11 +51,14 @@ Build with the reusable no-Gradle pipeline (see `build.json`):
 
 ```sh
 git clone https://github.com/DroidSpectre/Aetherix-HF.git
+git clone https://github.com/DroidSpectre/Aetherix-BuildPipeline.git
 cd Aetherix-HF
 curl -sL https://repo1.maven.org/maven2/org/json/json/20250517/json-20250517.jar -o libs/json-20250517.jar
 keytool -genkeypair -keystore aetherix-hf.keystore -alias aetherix-hf -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Aetherix HF, O=Aetherix, C=US" -storepass <choose-one>
-bash /path/to/Latchkey/docs/build-pipeline/build-apk.sh --config build.json
+bash ../Aetherix-BuildPipeline/build-apk.sh --config build.json
 ```
+
+The builder itself lives in [Aetherix-BuildPipeline](https://github.com/DroidSpectre/Aetherix-BuildPipeline) (shared by the Aetherix-family apps; tools are fetched per its `fetch-tools.sh`, never bundled).
 
 Keep version stamps in sync (`app/module.toml` ↔ `AndroidManifest.xml` ↔ `build.json`) and bump them for every new set of bytes — never reuse a published version.
 
@@ -66,7 +69,7 @@ Keep version stamps in sync (`app/module.toml` ↔ `AndroidManifest.xml` ↔ `bu
 | UI/logic | `MainActivity.java` | Search (models + datasets), tabs, trending menus, file picker, downloads, settings |
 | Data | `HfRepo.java`, `ModelsAdapter.java`, `FileInfo.java` | Repo metadata + list rendering |
 | Token storage | `TokenStore.java` | AES-256-GCM Keystore-encrypted token |
-| Build | `build.json` + reusable `build-apk.sh` | No-Gradle pipeline (JDK 17, Android SDK 35+) |
+| Build | `build.json` + [Aetherix-BuildPipeline](https://github.com/DroidSpectre/Aetherix-BuildPipeline) | Shared no-Gradle pipeline (JDK 17, SDK 35+ fetched, never bundled) |
 
 ## License
 
