@@ -28,6 +28,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.ScrollView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -1233,73 +1234,91 @@ public class MainActivity extends Activity {
     }
 
     private void showFilesDialog(final HfRepo model, final List<FileInfo> files) {
-        // Multi-select picker: check any number of files (sharded models need
-        // every shard + config/tokenizer), then Download enqueues them all.
-        // Single-file flow is preserved: one checked file downloads exactly
-        // like the old tap-to-download dialog. A "Select all" header checkbox
-        // selects/clears every file at once (the header states the count).
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Files - " + model.getId());
-
+        // Custom-view picker (AlertDialog.setView lands BELOW the built-in
+        // list, so a header checkbox there sits at the bottom -- the bug in
+        // 0.4.5). Layout, top to bottom: compact single-line title (owner/
+        // repo only, ellipsized), Select-all header row, divider, scrollable
+        // file rows (14sp, single-line, middle-ellipsis), buttons. Multi-
+        // select behavior unchanged: check any files, Download enqueues all.
         final boolean[] checked = new boolean[files.size()];
-        String[] items = new String[files.size()];
-        for (int i = 0; i < files.size(); i++) {
-            items[i] = files.get(i).toString();
-        }
 
-        // Header row (top of the popup banner): Select all / none.
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+
+        final TextView titleView = new TextView(this);
+        titleView.setText(model.getId());
+        titleView.setTextSize(16);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        titleView.setTextColor(getResources().getColor(R.color.hf_text_primary));
+        titleView.setPadding(dpPx(16), dpPx(12), dpPx(16), dpPx(4));
+        container.addView(titleView);
+
         final CheckBox selectAllBox = new CheckBox(this);
         selectAllBox.setText("Select all (" + files.size() + ")");
+        selectAllBox.setTextSize(14);
         selectAllBox.setChecked(false);
-        selectAllBox.setPadding(dpPx(16), dpPx(8), dpPx(16), dpPx(8));
-        // Keep the header's own check state in sync with the items so a
-        // manual untick doesn't leave it wrongly checked (and vice versa).
-        // The dialog only exists after create(); capture it then so the
-        // header can refresh the list's checked rows.
-        final boolean[] syncingSelectAll = {false};
-        final AlertDialog[] dialogHolder = new AlertDialog[1];
+        selectAllBox.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(8));
+        container.addView(selectAllBox);
+
+        View divider = new View(this);
+        divider.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpPx(1)));
+        divider.setBackgroundColor(getResources().getColor(R.color.hf_divider));
+        container.addView(divider);
+
+        LinearLayout fileList = new LinearLayout(this);
+        fileList.setOrientation(LinearLayout.VERTICAL);
+        final CheckBox[] fileBoxes = new CheckBox[files.size()];
+        for (int i = 0; i < files.size(); i++) {
+            final int index = i;
+            final CheckBox box = new CheckBox(this);
+            box.setText(files.get(i).toString());
+            box.setTextSize(14);
+            box.setSingleLine(true);
+            box.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            box.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(4));
+            box.setChecked(false);
+            box.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                    checked[index] = isChecked;
+                    boolean allChecked = checked.length > 0;
+                    for (boolean c : checked) {
+                        if (!c) {
+                            allChecked = false;
+                            break;
+                        }
+                    }
+                    if (selectAllBox.isChecked() != allChecked) {
+                        selectAllBox.setChecked(allChecked);
+                    }
+                }
+            });
+            fileBoxes[i] = box;
+            fileList.addView(box);
+        }
         selectAllBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
-                if (syncingSelectAll[0]) {
-                    return;
-                }
                 for (int i = 0; i < checked.length; i++) {
                     checked[i] = isChecked;
-                }
-                AlertDialog dialog = dialogHolder[0];
-                if (dialog != null && dialog.getListView() != null) {
-                    android.widget.ListView listView = dialog.getListView();
-                    for (int i = 0; i < checked.length; i++) {
-                        listView.setItemChecked(i, checked[i]);
-                    }
-                    listView.invalidateViews();
+                    fileBoxes[i].setChecked(isChecked);
                 }
             }
         });
 
-        builder.setView(selectAllBox);
-        builder.setMultiChoiceItems(items, checked,
-                new DialogInterface.OnMultiChoiceClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which, boolean isChecked) {
-                        if (which >= 0 && which < checked.length) {
-                            checked[which] = isChecked;
-                        }
-                        boolean allChecked = checked.length > 0;
-                        for (boolean c : checked) {
-                            if (!c) {
-                                allChecked = false;
-                                break;
-                            }
-                        }
-                        if (selectAllBox.isChecked() != allChecked) {
-                            syncingSelectAll[0] = true;
-                            selectAllBox.setChecked(allChecked);
-                            syncingSelectAll[0] = false;
-                        }
-                    }
-                });
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(fileList);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        // Cap list height so long repos scroll instead of overflowing.
+        scrollParams.height = dpPx(320);
+        scroll.setLayoutParams(scrollParams);
+        container.addView(scroll);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setView(container);
         builder.setPositiveButton("Download selected", new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
@@ -1335,9 +1354,7 @@ public class MainActivity extends Activity {
             }
         });
         builder.setNegativeButton("Cancel", null);
-        AlertDialog filesDialog = builder.create();
-        dialogHolder[0] = filesDialog;
-        filesDialog.show();
+        builder.show();
     }
 
     private int dpPx(int value) {
