@@ -1,8 +1,8 @@
 {
   "_comment": "Aetherix-HF via the shared Aetherix-BuildPipeline (https://github.com/DroidSpectre/Aetherix-BuildPipeline). module.toml remains the legacy CodeAssist config; build.json is the portable path. Version stamps in module.toml + AndroidManifest.xml must match versionName/versionCode here.",
   "root": ".",
-  "versionName": "0.4.8",
-  "versionCode": 24,
+  "versionName": "0.4.9",
+  "versionCode": 25,
   "app": {
     "name": "Aetherix-HF",
     "package": "com.aetherix.hf",

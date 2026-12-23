@@ -1431,6 +1431,10 @@ public class MainActivity extends Activity {
 
         // Holder so preset clicks (built before file rows) can reach boxes.
         final CheckBox[][] fileBoxesRef = new CheckBox[1][];
+        // Active preset index (0=All initially). Re-tapping the active
+        // bucket deselects it (unchecks those files) and returns the
+        // highlight to All without re-checking everything.
+        final int[] activePreset = {0};
         final TextView titleView = new TextView(this);
         titleView.setText(model.getId());
         titleView.setTextSize(16);
@@ -1462,40 +1466,6 @@ public class MainActivity extends Activity {
         headerRow.addView(selectedTotalView);
         container.addView(headerRow);
 
-        // Filter presets: tap a preset to check only matching files
-        // (cumulative with manual checks; tap again / All to reset to all).
-        // Buckets by extension, case-insensitive, on the basename.
-        LinearLayout presetRow = new LinearLayout(this);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        presetRow.setPadding(dpPx(12), 0, dpPx(12), dpPx(6));
-        final String[] presetLabels = {"All", "Weights", "Data", "Configs"};
-        final Button[] presetButtons = new Button[presetLabels.length];
-        for (int i = 0; i < presetLabels.length; i++) {
-            final int presetIndex = i;
-            Button preset = new Button(this);
-            preset.setText(presetLabels[i]);
-            preset.setTextSize(12);
-            preset.setAllCaps(false);
-            preset.setMinHeight(0);
-            preset.setMinimumHeight(0);
-            preset.setPadding(dpPx(8), dpPx(3), dpPx(8), dpPx(3));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            plp.setMargins(0, 0, i < presetLabels.length - 1 ? dpPx(4) : 0, 0);
-            preset.setLayoutParams(plp);
-            stylePresetButton(preset, i == 0);
-            preset.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    applyFilePreset(presetIndex, files, checked, fileBoxesRef,
-                            presetButtons, selectAllBox);
-                }
-            });
-            presetButtons[i] = preset;
-            presetRow.addView(preset);
-        }
-        container.addView(presetRow);
         final Runnable updateSelectedTotal = new Runnable() {
             @Override
             public void run() {
@@ -1519,64 +1489,105 @@ public class MainActivity extends Activity {
             }
         };
 
+        // Filter presets: tap a preset to check only matching files
+        // (cumulative with manual checks; tap again / All to reset to all).
+        // Buckets by extension, case-insensitive, on the basename.
+        LinearLayout presetRow = new LinearLayout(this);
+        presetRow.setOrientation(LinearLayout.HORIZONTAL);
+        presetRow.setPadding(dpPx(12), 0, dpPx(12), dpPx(6));
+        final String[] presetLabels = {"All", "Weights", "Data", "Configs"};
+        final Button[] presetButtons = new Button[presetLabels.length];
+        for (int i = 0; i < presetLabels.length; i++) {
+            final int presetIndex = i;
+            Button preset = new Button(this);
+            preset.setText(presetLabels[i]);
+            preset.setTextSize(12);
+            preset.setAllCaps(false);
+            preset.setSingleLine(true);
+            preset.setMinHeight(0);
+            preset.setMinimumHeight(0);
+            preset.setPadding(dpPx(8), dpPx(3), dpPx(8), dpPx(3));
+            // Equal weights: wrap-content overflow squeezes the LAST button
+            // to one letter per line (0.4.8 bug). 0dp+weight shares evenly.
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            plp.setMargins(0, 0, i < presetLabels.length - 1 ? dpPx(4) : 0, 0);
+            preset.setLayoutParams(plp);
+            stylePresetButton(preset, i == 0);
+            preset.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (presetIndex != 0 && activePreset[0] == presetIndex) {
+                        // Re-tap active bucket: deselect it.
+                        applyFilePresetToggleOff(presetIndex, files, checked,
+                                fileBoxesRef, presetButtons, selectAllBox);
+                        activePreset[0] = 0;
+                    } else {
+                        applyFilePreset(presetIndex, files, checked, fileBoxesRef,
+                                presetButtons, selectAllBox, updateSelectedTotal);
+                        activePreset[0] = presetIndex;
+                    }
+                }
+            });
+            presetButtons[i] = preset;
+            presetRow.addView(preset);
+        }
+        container.addView(presetRow);
+
         View divider = new View(this);
         divider.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dpPx(1)));
         divider.setBackgroundColor(getResources().getColor(R.color.hf_divider));
         container.addView(divider);
 
-        LinearLayout fileList = new LinearLayout(this);
-        fileList.setOrientation(LinearLayout.VERTICAL);
-        final CheckBox[] fileBoxes = new CheckBox[files.size()];
-        fileBoxesRef[0] = fileBoxes;
-        for (int i = 0; i < files.size(); i++) {
-            final int index = i;
-            final CheckBox box = new CheckBox(this);
-            box.setText(files.get(i).toString());
-            box.setTextSize(14);
-            box.setSingleLine(true);
-            box.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-            box.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(4));
-            box.setChecked(false);
-            box.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-                @Override
-                public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
-                    checked[index] = isChecked;
-                    boolean allChecked = checked.length > 0;
-                    for (boolean c : checked) {
-                        if (!c) {
-                            allChecked = false;
-                            break;
+        // Recycled ListView (not one View per file): datasets with hundreds
+        // of shards froze/crashed the old inflate-all-rows picker on open.
+        // Adapter binds only visible rows; checked[] is the source of truth.
+        final ListView fileListView = new ListView(this);
+        fileListView.setDividerHeight(dpPx(1));
+        fileListView.setDivider(getResources().getDrawable(android.R.drawable.divider_horizontal_bright, getTheme()));
+        final FilePickerAdapter fileAdapter = new FilePickerAdapter(files, checked,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        boolean allChecked = checked.length > 0;
+                        for (boolean c : checked) {
+                            if (!c) {
+                                allChecked = false;
+                                break;
+                            }
                         }
+                        if (selectAllBox.isChecked() != allChecked) {
+                            selectAllBox.setChecked(allChecked);
+                        }
+                        updateSelectedTotal.run();
                     }
-                    if (selectAllBox.isChecked() != allChecked) {
-                        selectAllBox.setChecked(allChecked);
-                    }
-                    updateSelectedTotal.run();
-                }
-            });
-            fileBoxes[i] = box;
-            fileList.addView(box);
-        }
+                });
+        fileListView.setAdapter(fileAdapter);
+        pickerAdapterRef = fileAdapter;
+        // Visible-box registry for preset/select-all bulk updates: only
+        // currently-bound rows need setChecked; off-screen rows rebind
+        // from checked[] in getView. Kept in sync by the adapter.
+        final java.util.Map<Integer, CheckBox> visibleBoxes =
+                new java.util.HashMap<Integer, CheckBox>();
+        fileAdapter.setVisibleBoxes(visibleBoxes);
+        fileAdapter.setListView(fileListView);
+        fileBoxesRef[0] = new CheckBox[0]; // legacy ref unused; presets use adapter
         selectAllBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
                 for (int i = 0; i < checked.length; i++) {
                     checked[i] = isChecked;
-                    fileBoxes[i].setChecked(isChecked);
                 }
+                fileAdapter.notifyDataSetChanged();
                 updateSelectedTotal.run();
             }
         });
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(fileList);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        // Cap list height so long repos scroll instead of overflowing.
-        scrollParams.height = dpPx(320);
-        scroll.setLayoutParams(scrollParams);
-        container.addView(scroll);
+        listParams.height = dpPx(320);
+        fileListView.setLayoutParams(listParams);
+        container.addView(fileListView);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setView(container);
@@ -1615,7 +1626,16 @@ public class MainActivity extends Activity {
             }
         });
         builder.setNegativeButton("Cancel", null);
-        builder.show();
+        final AlertDialog filesDialog = builder.create();
+        filesDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface dialog) {
+                if (pickerAdapterRef == fileAdapter) {
+                    pickerAdapterRef = null;
+                }
+            }
+        });
+        filesDialog.show();
     }
 
     // Same thresholds as FileInfo.getFormattedSize (negative/unknown = 0 B).
@@ -1676,20 +1696,16 @@ public class MainActivity extends Activity {
     // paths manual toggles use.
     private void applyFilePreset(int presetIndex, List<FileInfo> files,
                                  boolean[] checked, CheckBox[][] fileBoxesRef,
-                                 Button[] presetButtons, CheckBox selectAllBox) {
-        CheckBox[] boxes = fileBoxesRef[0];
-        if (boxes == null) {
-            return;
-        }
+                                 Button[] presetButtons, CheckBox selectAllBox,
+                                 Runnable updateSelectedTotal) {
         for (int i = 0; i < presetButtons.length; i++) {
             stylePresetButton(presetButtons[i], i == presetIndex);
         }
         for (int i = 0; i < files.size(); i++) {
-            boolean want = presetIndex == 0
+            checked[i] = presetIndex == 0
                     || filePresetBucket(files.get(i).getFilename()) == presetIndex - 1;
-            checked[i] = want;
-            boxes[i].setChecked(want);
         }
+        notifyFileAdapter();
         boolean allChecked = checked.length > 0;
         for (boolean c : checked) {
             if (!c) {
@@ -1700,8 +1716,46 @@ public class MainActivity extends Activity {
         if (selectAllBox.isChecked() != allChecked) {
             selectAllBox.setChecked(allChecked);
         }
-        // Note: boxes[i].setChecked above fires per-file listeners which
-        // already refresh the total; this covers the no-listener edge.
+        if (updateSelectedTotal != null) {
+            updateSelectedTotal.run();
+        }
+    }
+
+    // Uncheck only this bucket's files (preset re-tap to deselect).
+    // Highlight returns to All; other buckets' checks are untouched.
+    private void applyFilePresetToggleOff(int presetIndex, List<FileInfo> files,
+                                          boolean[] checked, CheckBox[][] fileBoxesRef,
+                                          Button[] presetButtons, CheckBox selectAllBox) {
+        for (int i = 0; i < presetButtons.length; i++) {
+            stylePresetButton(presetButtons[i], i == 0);
+        }
+        for (int i = 0; i < files.size(); i++) {
+            if (filePresetBucket(files.get(i).getFilename()) == presetIndex - 1) {
+                checked[i] = false;
+            }
+        }
+        notifyFileAdapter();
+        boolean allChecked = checked.length > 0;
+        for (boolean c : checked) {
+            if (!c) {
+                allChecked = false;
+                break;
+            }
+        }
+        if (selectAllBox.isChecked() != allChecked) {
+            selectAllBox.setChecked(allChecked);
+        }
+    }
+
+    // Presets/select-all mutate checked[] directly; the picker adapter
+    // (held in fileAdapterRef while the dialog shows) rebinds visible
+    // rows from checked[] on notifyDataSetChanged().
+    private FilePickerAdapter pickerAdapterRef;
+
+    private void notifyFileAdapter() {
+        if (pickerAdapterRef != null) {
+            pickerAdapterRef.notifyDataSetChanged();
+        }
     }
 
     private int dpPx(int value) {
@@ -1803,6 +1857,82 @@ public class MainActivity extends Activity {
 
         builder.setNegativeButton("Cancel", null);
         builder.show();
+    }
+
+    // Recycled-row picker adapter: binds only visible rows, so opening a
+    // repo with hundreds/thousands of files stays responsive (the old
+    // one-View-per-file picker froze/crashed on large datasets).
+    // checked[] (owned by the dialog) is the source of truth; rows are
+    // rebound from it in getView, including after select-all/presets.
+    private class FilePickerAdapter extends android.widget.BaseAdapter {
+        private final List<FileInfo> files;
+        private final boolean[] checked;
+        private final Runnable onRowToggled;
+        private java.util.Map<Integer, CheckBox> visibleBoxes;
+        private ListView listView;
+
+        FilePickerAdapter(List<FileInfo> files, boolean[] checked, Runnable onRowToggled) {
+            this.files = files;
+            this.checked = checked;
+            this.onRowToggled = onRowToggled;
+        }
+
+        void setVisibleBoxes(java.util.Map<Integer, CheckBox> visibleBoxes) {
+            this.visibleBoxes = visibleBoxes;
+        }
+
+        void setListView(ListView listView) {
+            this.listView = listView;
+        }
+
+        @Override
+        public int getCount() {
+            return files.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return files.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(final int position, View convertView, ViewGroup parent) {
+            CheckBox box;
+            if (convertView instanceof CheckBox) {
+                box = (CheckBox) convertView;
+            } else {
+                box = new CheckBox(MainActivity.this);
+                box.setTextSize(14);
+                box.setSingleLine(true);
+                box.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+                box.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(4));
+            }
+            final int index = position;
+            box.setText(files.get(index).toString());
+            // Detach listener while rebinding from checked[] to avoid
+            // feedback loops; reattach for user toggles.
+            box.setOnCheckedChangeListener(null);
+            box.setChecked(checked[index]);
+            box.setTag(index);
+            box.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                    checked[index] = isChecked;
+                    if (onRowToggled != null) {
+                        onRowToggled.run();
+                    }
+                }
+            });
+            if (visibleBoxes != null) {
+                visibleBoxes.put(index, box);
+            }
+            return box;
+        }
     }
 
     private static class SearchResult {
