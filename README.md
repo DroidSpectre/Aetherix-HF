@@ -2,18 +2,18 @@
 
 **Download AI models and datasets straight to your phone — no computer, no command line, no account needed.**
 
-![Version](https://img.shields.io/badge/version-0.4.7%2B23-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.8%2B24-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Get it:** download `Aetherix-HF-v0.4.7+23.apk` from the [v0.4.7+23 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
+> **Get it:** download `Aetherix-HF-v0.4.8+24.apk` from the [v0.4.8+24 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.8%2B24), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
 
-Package: `com.aetherix.hf` · Version: `0.4.7` (`versionCode=23`) · Works on Android 5.0+ phones with internet.
+Package: `com.aetherix.hf` · Version: `0.4.8` (`versionCode=24`) · Works on Android 5.0+ phones with internet.
 
 ## Why you'd want this
 
 Hugging Face is where the world's AI models and training datasets live — but getting them onto your phone usually means a computer, a terminal, and a lot of fiddling. Aetherix-HF skips all of that:
 
 - **Search once, see both.** Type a word like `squad` or `llama` and get matching **models and datasets** side by side in two tabs.
-- **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it.
+- **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it. Preset buttons (**Weights / Data / Configs**) check whole file types at once, and the status line shows live progress and speed while downloading.
 - **See what's trending.** Two dropdowns (**Model - Trending** / **Dataset - Trending**) list the day's trending topics. Tap one and it searches for you.
 - **No account for most things.** Public models and datasets download with no sign-in at all. Only gated/private repos need a free Hugging Face token, which you can add in Settings (stored encrypted on your device).
 - **Files land where you'd expect.** Models go to `Downloads/hf-models/…`, datasets to `Downloads/hf-datasets/…`, keeping their folder structure (nested dataset files stay nested — nothing gets flattened or mixed up).
@@ -29,7 +29,7 @@ That's it. Search, tap, check, download. Your phone does the rest.
 
 ## Good to know
 
-- **Large downloads use your data plan.** Files download via Android's built-in DownloadManager (with progress notifications). There's no resume for interrupted downloads — if one fails, just tap it again.
+- **Large downloads use your data plan.** Files download via Android's built-in DownloadManager (with progress notifications). If a download is interrupted, Android resumes it automatically when you retry — and the status line shows progress and speed while it runs.
 - **Gated repos need a token.** If you see a “Gated repository” prompt, create a free token at huggingface.co → Settings → Access Tokens, paste it in Aetherix-HF Settings once, and you're set. Clear it there any time.
 - **Nothing leaves your phone except to Hugging Face.** No analytics, no tracking, no third-party servers. The app only talks to `huggingface.co`.
 - **It doesn't run models.** Aetherix-HF fetches files; other apps (llama.cpp wrappers, etc.) run them.

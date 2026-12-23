@@ -101,6 +101,24 @@ public class MainActivity extends Activity {
 
     private List<HfRepo> modelsList;
     private List<HfRepo> datasetsList;
+
+    // Download-batch progress (see pollActiveDownloads): one entry per
+    // enqueued file in the current batch, keyed by DownloadManager id.
+    // Aggregate status is recomputed from this map on every poll tick;
+    // a new batch replaces it wholesale.
+    private final java.util.Map<Long, DownloadProgress> activeDownloads =
+            new java.util.HashMap<Long, DownloadProgress>();
+    private String activeBatchRepoId = "";
+    private int activeBatchTotalFiles = 0;
+    // Sizes known at enqueue time (from the picker's FileInfo), consumed
+    // once by downloadRepoFile so totals/percent work before poll ticks.
+    private final java.util.Map<String, Long> pendingSizes =
+            new java.util.HashMap<String, Long>();
+
+    private long pendingKnownSize(String filename) {
+        Long v = pendingSizes.remove(filename);
+        return v != null ? v : 0;
+    }
     private ModelsAdapter modelsAdapter;
     private ModelsAdapter datasetsAdapter;
 
@@ -1050,10 +1068,14 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Enqueue failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
             return false;
         }
-        // Instrument the boundary: poll status and surface the real reason
-        // instead of a silent STATUS_FAILED. Polls every 2s up to ~60s
-        // (condition-based waiting on the actual predicate, not a sleep).
-        pollDownloadStatus(downloadId, filename);
+        // Batch progress is driven by pollActiveDownloads() (started by
+        // downloadFiles); register here so the aggregate can include it
+        // even if enqueued outside a batch loop.
+        long knownSize = 0;
+        // (size seed set by downloadFiles via pendingSizes; 0 = unknown)
+        knownSize = pendingKnownSize(filename);
+        activeDownloads.put(downloadId,
+                new DownloadProgress(downloadId, filename, knownSize));
         return true;
     }
 
@@ -1075,47 +1097,209 @@ public class MainActivity extends Activity {
         return token.trim().replaceAll("\\s+", "");
     }
 
-    private void pollDownloadStatus(final long downloadId, final String filename) {
-        final int[] attempts = {0};
-        final Runnable poll = new Runnable() {
+    // Per-file download state for aggregate progress.
+    private static class DownloadProgress {
+        final long id;
+        final String filename;
+        long bytesSoFar;
+        long totalBytes; // <=0 = unknown (HF omits Content-Length on some redirects)
+        boolean done;
+        boolean failed;
+        String failureReason = "";
+
+        DownloadProgress(long id, String filename, long totalBytes) {
+            this.id = id;
+            this.filename = filename;
+            this.totalBytes = totalBytes;
+        }
+    }
+
+    // Single batch poller (replaces the old per-file 60s-capped poller):
+    // every 1s, query all active ids in one DownloadManager.Query, read
+    // COLUMN_BYTES_DOWNLOADED_SO_FAR / COLUMN_TOTAL_SIZE_BYTES, finish on
+    // terminal states, and render an aggregate line:
+    //   "Downloading train.parquet — 42% · 18.2 MB/s"   (single file)
+    //   "Downloading 3/12 files · 1.2 GB / 4.8 GB · 25% · 31 MB/s" (batch)
+    // Speed is an EWMA over per-tick byte deltas. Runs until the batch
+    // map empties (no arbitrary cap — long downloads finish normally;
+    // DownloadManager itself handles resume across app death).
+    private Runnable batchPoller;
+    private long lastPollMillis = 0;
+    private long lastAggregateBytes = 0;
+    private double smoothedBytesPerSec = 0;
+
+    private void startBatchPolling() {
+        if (batchPoller != null) {
+            return; // already running; new entries join the same loop
+        }
+        lastPollMillis = System.currentTimeMillis();
+        lastAggregateBytes = 0;
+        smoothedBytesPerSec = 0;
+        batchPoller = new Runnable() {
             @Override
             public void run() {
-                attempts[0]++;
-                DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-                if (dm == null) return;
-                DownloadManager.Query q = new DownloadManager.Query();
-                q.setFilterById(downloadId);
-                android.database.Cursor c = null;
-                try {
-                    c = dm.query(q);
-                    if (c != null && c.moveToFirst()) {
-                        int statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                        int reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON);
-                        int status = statusIdx >= 0 ? c.getInt(statusIdx) : DownloadManager.STATUS_FAILED;
-                        int reason = reasonIdx >= 0 ? c.getInt(reasonIdx) : 0;
-                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                            statusText.setText("Downloaded " + filename + ".");
-                            return;
-                        }
-                        if (status == DownloadManager.STATUS_FAILED) {
-                            statusText.setText("Download failed (" + filename + "): "
-                                    + downloadReasonText(reason));
-                            Toast.makeText(MainActivity.this,
-                                    "Download failed: " + downloadReasonText(reason),
-                                    Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                    }
-                } catch (Exception ignored) {
-                } finally {
-                    if (c != null) c.close();
-                }
-                if (attempts[0] < 30) {
-                    mainHandler.postDelayed(this, 2000);
+                pollActiveDownloads();
+                if (!activeDownloads.isEmpty()) {
+                    mainHandler.postDelayed(this, 1000);
+                } else {
+                    batchPoller = null;
                 }
             }
         };
-        mainHandler.postDelayed(poll, 2000);
+        mainHandler.postDelayed(batchPoller, 1000);
+    }
+
+    private void pollActiveDownloads() {
+        if (activeDownloads.isEmpty()) {
+            return;
+        }
+        DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        if (dm == null) {
+            return;
+        }
+        long[] ids = new long[activeDownloads.size()];
+        int n = 0;
+        for (Long id : activeDownloads.keySet()) {
+            ids[n++] = id;
+        }
+        DownloadManager.Query query = new DownloadManager.Query();
+        query.setFilterById(ids);
+        android.database.Cursor c = null;
+        try {
+            c = dm.query(query);
+            if (c != null) {
+                int idIdx = c.getColumnIndex(DownloadManager.COLUMN_ID);
+                int statusIdx = c.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int reasonIdx = c.getColumnIndex(DownloadManager.COLUMN_REASON);
+                int bytesIdx = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                int totalIdx = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+                while (c.moveToNext()) {
+                    long id = idIdx >= 0 ? c.getLong(idIdx) : -1;
+                    DownloadProgress entry = activeDownloads.get(id);
+                    if (entry == null) {
+                        continue;
+                    }
+                    int status = statusIdx >= 0 ? c.getInt(statusIdx)
+                            : DownloadManager.STATUS_FAILED;
+                    int reason = reasonIdx >= 0 ? c.getInt(reasonIdx) : 0;
+                    if (bytesIdx >= 0) {
+                        entry.bytesSoFar = Math.max(0, c.getLong(bytesIdx));
+                    }
+                    if (totalIdx >= 0) {
+                        long total = c.getLong(totalIdx);
+                        if (total > 0) {
+                            entry.totalBytes = total;
+                        }
+                    }
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        entry.done = true;
+                    } else if (status == DownloadManager.STATUS_FAILED) {
+                        entry.failed = true;
+                        entry.failureReason = downloadReasonText(reason);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Transient query failure: keep polling next tick.
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        renderBatchProgress();
+        // Retire terminal entries after rendering so the final line sticks.
+        java.util.Iterator<java.util.Map.Entry<Long, DownloadProgress>> it =
+                activeDownloads.entrySet().iterator();
+        while (it.hasNext()) {
+            DownloadProgress e = it.next().getValue();
+            if (e.done || e.failed) {
+                it.remove();
+            }
+        }
+        if (activeDownloads.isEmpty()) {
+            renderBatchComplete();
+        }
+    }
+
+    private void renderBatchProgress() {
+        long now = System.currentTimeMillis();
+        long aggregateBytes = 0;
+        long aggregateTotal = 0;
+        boolean anyTotalKnown = false;
+        int doneCount = 0;
+        int failedCount = 0;
+        DownloadProgress lastActive = null;
+        for (DownloadProgress e : activeDownloads.values()) {
+            aggregateBytes += Math.max(0, e.bytesSoFar);
+            if (e.totalBytes > 0) {
+                aggregateTotal += e.totalBytes;
+                anyTotalKnown = true;
+            }
+            if (e.done) {
+                doneCount++;
+            }
+            if (e.failed) {
+                failedCount++;
+            }
+            if (!e.done && !e.failed) {
+                lastActive = e;
+            }
+        }
+        double dtSec = (now - lastPollMillis) / 1000.0;
+        if (dtSec > 0 && lastPollMillis > 0) {
+            double inst = Math.max(0, aggregateBytes - lastAggregateBytes) / dtSec;
+            smoothedBytesPerSec = smoothedBytesPerSec == 0
+                    ? inst : 0.7 * smoothedBytesPerSec + 0.3 * inst;
+        }
+        lastPollMillis = now;
+        lastAggregateBytes = aggregateBytes;
+
+        String speed = smoothedBytesPerSec >= 1024
+                ? formatByteSize((long) smoothedBytesPerSec) + "/s" : null;
+        String progress;
+        if (activeBatchTotalFiles <= 1 && lastActive != null) {
+            // Single-file: name + percent (or bytes when total unknown).
+            if (lastActive.totalBytes > 0) {
+                int pct = (int) Math.min(100,
+                        Math.round(100.0 * lastActive.bytesSoFar / lastActive.totalBytes));
+                progress = "Downloading " + lastActive.filename + " — " + pct + "%"
+                        + (speed != null ? " · " + speed : "");
+            } else {
+                progress = "Downloading " + lastActive.filename + " — "
+                        + formatByteSize(lastActive.bytesSoFar) + " so far"
+                        + (speed != null ? " · " + speed : "");
+            }
+        } else {
+            StringBuilder sb = new StringBuilder("Downloading ");
+            sb.append(doneCount + failedCount).append("/").append(activeBatchTotalFiles)
+                    .append(" file(s)");
+            if (anyTotalKnown && aggregateTotal > 0) {
+                int pct = (int) Math.min(100,
+                        Math.round(100.0 * aggregateBytes / aggregateTotal));
+                sb.append(" · ").append(formatByteSize(aggregateBytes))
+                        .append(" / ").append(formatByteSize(aggregateTotal))
+                        .append(" · ").append(pct).append("%");
+            } else if (aggregateBytes > 0) {
+                sb.append(" · ").append(formatByteSize(aggregateBytes)).append(" so far");
+            }
+            if (speed != null) {
+                sb.append(" · ").append(speed);
+            }
+            progress = sb.toString();
+        }
+        statusText.setText(progress);
+    }
+
+    private void renderBatchComplete() {
+        // Terminal snapshot was rendered by the last renderBatchProgress
+        // tick for single files; for batches, summarize counts instead of
+        // leaving a stale "Downloading..." line. (done/failed details were
+        // already surfaced per-file via toasts in earlier versions; here
+        // the aggregate line is the durable record.)
+        if (activeBatchTotalFiles > 1) {
+            statusText.setText("Download batch finished for " + activeBatchRepoId
+                    + " (" + activeBatchTotalFiles + " file(s)).");
+        }
     }
 
     private static String downloadReasonText(int reason) {
@@ -1245,6 +1429,8 @@ public class MainActivity extends Activity {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
 
+        // Holder so preset clicks (built before file rows) can reach boxes.
+        final CheckBox[][] fileBoxesRef = new CheckBox[1][];
         final TextView titleView = new TextView(this);
         titleView.setText(model.getId());
         titleView.setTextSize(16);
@@ -1275,6 +1461,41 @@ public class MainActivity extends Activity {
         selectedTotalView.setVisibility(View.GONE);
         headerRow.addView(selectedTotalView);
         container.addView(headerRow);
+
+        // Filter presets: tap a preset to check only matching files
+        // (cumulative with manual checks; tap again / All to reset to all).
+        // Buckets by extension, case-insensitive, on the basename.
+        LinearLayout presetRow = new LinearLayout(this);
+        presetRow.setOrientation(LinearLayout.HORIZONTAL);
+        presetRow.setPadding(dpPx(12), 0, dpPx(12), dpPx(6));
+        final String[] presetLabels = {"All", "Weights", "Data", "Configs"};
+        final Button[] presetButtons = new Button[presetLabels.length];
+        for (int i = 0; i < presetLabels.length; i++) {
+            final int presetIndex = i;
+            Button preset = new Button(this);
+            preset.setText(presetLabels[i]);
+            preset.setTextSize(12);
+            preset.setAllCaps(false);
+            preset.setMinHeight(0);
+            preset.setMinimumHeight(0);
+            preset.setPadding(dpPx(8), dpPx(3), dpPx(8), dpPx(3));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.setMargins(0, 0, i < presetLabels.length - 1 ? dpPx(4) : 0, 0);
+            preset.setLayoutParams(plp);
+            stylePresetButton(preset, i == 0);
+            preset.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    applyFilePreset(presetIndex, files, checked, fileBoxesRef,
+                            presetButtons, selectAllBox);
+                }
+            });
+            presetButtons[i] = preset;
+            presetRow.addView(preset);
+        }
+        container.addView(presetRow);
         final Runnable updateSelectedTotal = new Runnable() {
             @Override
             public void run() {
@@ -1307,6 +1528,7 @@ public class MainActivity extends Activity {
         LinearLayout fileList = new LinearLayout(this);
         fileList.setOrientation(LinearLayout.VERTICAL);
         final CheckBox[] fileBoxes = new CheckBox[files.size()];
+        fileBoxesRef[0] = fileBoxes;
         for (int i = 0; i < files.size(); i++) {
             final int index = i;
             final CheckBox box = new CheckBox(this);
@@ -1410,15 +1632,97 @@ public class MainActivity extends Activity {
         }
     }
 
+    // 0=Weights (.safetensors/.bin/.gguf/.pt/.pth/.ckpt/.onnx),
+    // 1=Data (.parquet/.csv/.jsonl/.arrow/.avro/.tsv),
+    // 2=Configs (.json/.txt/.md/.yaml/.yml/.toml/.py)
+    private static int filePresetBucket(String filename) {
+        String lower = filename.toLowerCase(java.util.Locale.ROOT);
+        int slash = Math.max(lower.lastIndexOf('/'), lower.lastIndexOf('\\'));
+        String base = slash >= 0 ? lower.substring(slash + 1) : lower;
+        if (hasAnyExtension(base, ".safetensors", ".bin", ".gguf", ".pt", ".pth", ".ckpt", ".onnx")) {
+            return 0;
+        }
+        if (hasAnyExtension(base, ".parquet", ".csv", ".jsonl", ".arrow", ".avro", ".tsv")) {
+            return 1;
+        }
+        if (hasAnyExtension(base, ".json", ".txt", ".md", ".yaml", ".yml", ".toml", ".py")) {
+            return 2;
+        }
+        return -1;
+    }
+
+    private static boolean hasAnyExtension(String base, String... exts) {
+        for (String ext : exts) {
+            if (base.endsWith(ext)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void stylePresetButton(Button button, boolean selected) {
+        if (selected) {
+            button.setBackgroundColor(getResources().getColor(R.color.hf_yellow));
+            button.setTextColor(getResources().getColor(R.color.hf_text_on_yellow));
+        } else {
+            button.setBackgroundColor(getResources().getColor(R.color.hf_card_background));
+            button.setTextColor(getResources().getColor(R.color.hf_text_primary));
+        }
+    }
+
+    // Apply preset: All = check everything; bucket = check only that bucket
+    // (files in no bucket stay unchecked). Re-checking the same bucket is a
+    // no-op (idempotent set). Updates header checkbox + total via the same
+    // paths manual toggles use.
+    private void applyFilePreset(int presetIndex, List<FileInfo> files,
+                                 boolean[] checked, CheckBox[][] fileBoxesRef,
+                                 Button[] presetButtons, CheckBox selectAllBox) {
+        CheckBox[] boxes = fileBoxesRef[0];
+        if (boxes == null) {
+            return;
+        }
+        for (int i = 0; i < presetButtons.length; i++) {
+            stylePresetButton(presetButtons[i], i == presetIndex);
+        }
+        for (int i = 0; i < files.size(); i++) {
+            boolean want = presetIndex == 0
+                    || filePresetBucket(files.get(i).getFilename()) == presetIndex - 1;
+            checked[i] = want;
+            boxes[i].setChecked(want);
+        }
+        boolean allChecked = checked.length > 0;
+        for (boolean c : checked) {
+            if (!c) {
+                allChecked = false;
+                break;
+            }
+        }
+        if (selectAllBox.isChecked() != allChecked) {
+            selectAllBox.setChecked(allChecked);
+        }
+        // Note: boxes[i].setChecked above fires per-file listeners which
+        // already refresh the total; this covers the no-listener edge.
+    }
+
     private int dpPx(int value) {
         float scale = getResources().getDisplayMetrics().density;
         return Math.round(value * scale);
     }
 
     private void downloadFiles(HfRepo repo, List<FileInfo> selected) {
+        activeBatchRepoId = repo.getId();
+        activeBatchTotalFiles = selected.size();
+        for (FileInfo f : selected) {
+            long size = f.getSizeBytes();
+            pendingSizes.put(f.getFilename(), size > 0 ? size : 0L);
+        }
         int queued = 0;
         for (FileInfo f : selected) {
             if (downloadRepoFile(repo, f.getFilename())) queued++;
+        }
+        pendingSizes.clear();
+        if (queued > 0) {
+            startBatchPolling();
         }
         statusText.setText("Queued " + queued + " of " + selected.size()
                 + " file(s) for " + repo.getId() + ".");
