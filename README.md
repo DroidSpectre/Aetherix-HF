@@ -8,12 +8,12 @@ tokenizer, configs, parquet files — straight to your Downloads folder. Public 
 work with no account or token; add an optional token only for gated
 repos that require it.
 
-![Version](https://img.shields.io/badge/version-0.4.6%2B22-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.7%2B23-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.4.6+22`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.6%2B22)
-> — download `Aetherix-HF-v0.4.6+22.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.4.7+23`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23)
+> — download `Aetherix-HF-v0.4.7+23.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.4.6` (`versionCode=22`)
+Package: `com.aetherix.hf` · Version: `0.4.7` (`versionCode=23`)
 
 ## Why use it
 
@@ -24,8 +24,8 @@ Package: `com.aetherix.hf` · Version: `0.4.6` (`versionCode=22`)
 
 ## Status
 
-- Version: **0.4.6** (`versionCode=22`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`), restore-hardening fixes, trending-tag dropdown menus, and tap-target/clear/select-all polish; see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.4.6+22` — `Aetherix-HF-v0.4.6+22.apk` and `Aetherix-HF-v0.4.6+22-source.tar.gz` (SHA-256 in the release `SHA256SUMS`). (`v0.4.0+16`–`v0.4.5+21` were local pre-release builds, superseded.)
+- Version: **0.4.7** (`versionCode=23`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`), restore-hardening fixes, trending-tag dropdown menus, and tap-target/clear/select-all polish; see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.4.7+23` — `Aetherix-HF-v0.4.7+23.apk` and `Aetherix-HF-v0.4.7+23-source.tar.gz` (SHA-256 in the release `SHA256SUMS`). (`v0.4.0+16`–`v0.4.6+22` were local pre-release builds, superseded.)
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Works on Android 5+ (API 21+) phones with internet; tested on current Samsung devices.
 
@@ -40,7 +40,7 @@ Package: `com.aetherix.hf` · Version: `0.4.6` (`versionCode=22`)
 
 ## Install
 
-1. Download `Aetherix-HF-v0.4.6+22.apk` from the [v0.4.6+22 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.6%2B22) and verify:
+1. Download `Aetherix-HF-v0.4.7+23.apk` from the [v0.4.7+23 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.4.6+22.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.4.7+23.apk | head -n 3
 ```
 
 ## Components
@@ -98,7 +98,7 @@ aapt2 dump badging Aetherix-HF-v0.4.6+22.apk | head -n 3
 | `401` / gated prompt | Repo needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
 | Download fails | Network permission + connectivity; pick a file, not the repo root; retry |
 | Won't install over `v0.02` | Signer changed — uninstall old app first (see Status note) |
-| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.6+ if on an older build |
+| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.7+ if on an older build |
 | GitHub push rejected | Load `github-guardrails` (LatchKey toolkit) — see LatchKey `docs/github-toolkit/07-troubleshooting.md` |
 
 ## License

@@ -1254,12 +1254,49 @@ public class MainActivity extends Activity {
         titleView.setPadding(dpPx(16), dpPx(12), dpPx(16), dpPx(4));
         container.addView(titleView);
 
+        // Header row: Select-all checkbox + live total of selected sizes
+        // on the same line (e.g. "Select all (63)  ·  12.4 GB").
+        LinearLayout headerRow = new LinearLayout(this);
+        headerRow.setOrientation(LinearLayout.HORIZONTAL);
+        headerRow.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(8));
+
         final CheckBox selectAllBox = new CheckBox(this);
         selectAllBox.setText("Select all (" + files.size() + ")");
         selectAllBox.setTextSize(14);
         selectAllBox.setChecked(false);
-        selectAllBox.setPadding(dpPx(12), dpPx(4), dpPx(16), dpPx(8));
-        container.addView(selectAllBox);
+        selectAllBox.setPadding(0, 0, 0, 0);
+        headerRow.addView(selectAllBox);
+
+        final TextView selectedTotalView = new TextView(this);
+        selectedTotalView.setTextSize(14);
+        selectedTotalView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
+        selectedTotalView.setSingleLine(true);
+        selectedTotalView.setPadding(dpPx(8), 0, 0, 0);
+        selectedTotalView.setVisibility(View.GONE);
+        headerRow.addView(selectedTotalView);
+        container.addView(headerRow);
+        final Runnable updateSelectedTotal = new Runnable() {
+            @Override
+            public void run() {
+                long total = 0;
+                int selectedCount = 0;
+                for (int i = 0; i < files.size(); i++) {
+                    if (checked[i]) {
+                        selectedCount++;
+                        long size = files.get(i).getSizeBytes();
+                        if (size > 0) {
+                            total += size;
+                        }
+                    }
+                }
+                if (selectedCount == 0) {
+                    selectedTotalView.setVisibility(View.GONE);
+                } else {
+                    selectedTotalView.setText("·  " + formatByteSize(total));
+                    selectedTotalView.setVisibility(View.VISIBLE);
+                }
+            }
+        };
 
         View divider = new View(this);
         divider.setLayoutParams(new LinearLayout.LayoutParams(
@@ -1293,6 +1330,7 @@ public class MainActivity extends Activity {
                     if (selectAllBox.isChecked() != allChecked) {
                         selectAllBox.setChecked(allChecked);
                     }
+                    updateSelectedTotal.run();
                 }
             });
             fileBoxes[i] = box;
@@ -1305,6 +1343,7 @@ public class MainActivity extends Activity {
                     checked[i] = isChecked;
                     fileBoxes[i].setChecked(isChecked);
                 }
+                updateSelectedTotal.run();
             }
         });
 
@@ -1355,6 +1394,20 @@ public class MainActivity extends Activity {
         });
         builder.setNegativeButton("Cancel", null);
         builder.show();
+    }
+
+    // Same thresholds as FileInfo.getFormattedSize (negative/unknown = 0 B).
+    private static String formatByteSize(long sizeBytes) {
+        long size = Math.max(0, sizeBytes);
+        if (size < 1024) {
+            return size + " B";
+        } else if (size < 1024 * 1024) {
+            return String.format("%.1f KB", size / 1024.0);
+        } else if (size < 1024L * 1024 * 1024) {
+            return String.format("%.1f MB", size / (1024.0 * 1024.0));
+        } else {
+            return String.format("%.1f GB", size / (1024.0 * 1024.0 * 1024.0));
+        }
     }
 
     private int dpPx(int value) {
