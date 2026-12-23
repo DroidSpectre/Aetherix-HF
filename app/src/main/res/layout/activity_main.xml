@@ -11,28 +11,50 @@
         android:orientation="horizontal"
         android:layout_marginBottom="8dp">
 
-        <EditText
-            android:id="@+id/searchEdit"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/search_hint"
-            android:inputType="text"
-            android:imeOptions="actionSearch"
-            android:padding="8dp"
-            android:background="@drawable/editbox_background"
-            android:textColor="@color/hf_text_primary"
-            android:textColorHint="@color/hf_text_secondary" />
+            android:layout_weight="1">
+
+            <EditText
+                android:id="@+id/searchEdit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/search_hint"
+                android:inputType="text"
+                android:imeOptions="actionSearch"
+                android:padding="8dp"
+                android:paddingRight="36dp"
+                android:background="@drawable/editbox_background"
+                android:textColor="@color/hf_text_primary"
+                android:textColorHint="@color/hf_text_secondary" />
+
+            <!-- In-box clear (✕): visible only while the field has text;
+                 clears the query without running a search. -->
+            <Button
+                android:id="@+id/clearSearchButton"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="end|center_vertical"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:background="@null"
+                android:text="✕"
+                android:textSize="14sp"
+                android:textColor="@color/hf_text_secondary"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <Button
             android:id="@+id/searchButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="0dp"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:layout_height="match_parent"
+            android:minHeight="44dp"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:text="@string/search_button"
             android:textSize="14sp"
             android:layout_marginLeft="4dp" />
@@ -75,11 +97,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:minHeight="0dp"
+            android:minHeight="44dp"
             android:paddingLeft="8dp"
             android:paddingRight="8dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
             android:textSize="12sp"
             android:text="@string/trending_models" />
 
@@ -88,11 +110,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:minHeight="0dp"
+            android:minHeight="44dp"
             android:paddingLeft="8dp"
             android:paddingRight="8dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
             android:textSize="12sp"
             android:text="@string/trending_datasets"
             android:layout_marginLeft="4dp" />

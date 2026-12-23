@@ -11,7 +11,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -83,6 +85,7 @@ public class MainActivity extends Activity {
 
     private EditText searchEdit;
     private Button searchButton;
+    private Button clearSearchButton;
     private ListView modelsListView;
     private ListView datasetsListView;
     private Button tabModelsButton;
@@ -375,6 +378,7 @@ public class MainActivity extends Activity {
 
     private void initializeViews() {
         searchEdit = findViewById(R.id.searchEdit);
+        clearSearchButton = findViewById(R.id.clearSearchButton);
         searchButton = findViewById(R.id.searchButton);
         modelsListView = findViewById(R.id.modelsListView);
         datasetsListView = findViewById(R.id.datasetsListView);
@@ -571,6 +575,33 @@ public class MainActivity extends Activity {
             });
         }
 
+        // In-box ✕ clear: shown only while the field has text; clears the
+        // query without running a search (watcher also fires on programmatic
+        // setText from tag picks / state restore).
+        if (searchEdit != null && clearSearchButton != null) {
+            clearSearchButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    searchEdit.setText("");
+                }
+            });
+            updateClearButtonVisibility();
+            searchEdit.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    updateClearButtonVisibility();
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                }
+            });
+        }
+
         if (modelsListView != null) {
             modelsListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
                 @Override
@@ -629,6 +660,15 @@ public class MainActivity extends Activity {
 
         // Initial tab state (Models active, bare titles before any search).
         selectTab(0);
+    }
+
+    private void updateClearButtonVisibility() {
+        if (searchEdit == null || clearSearchButton == null) {
+            return;
+        }
+        boolean hasText = searchEdit.getText() != null
+                && searchEdit.getText().length() > 0;
+        clearSearchButton.setVisibility(hasText ? View.VISIBLE : View.GONE);
     }
 
     private void performSearch() {
@@ -1196,7 +1236,8 @@ public class MainActivity extends Activity {
         // Multi-select picker: check any number of files (sharded models need
         // every shard + config/tokenizer), then Download enqueues them all.
         // Single-file flow is preserved: one checked file downloads exactly
-        // like the old tap-to-download dialog.
+        // like the old tap-to-download dialog. A "Select all" header checkbox
+        // selects/clears every file at once (the header states the count).
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setTitle("Files - " + model.getId());
 
@@ -1206,12 +1247,56 @@ public class MainActivity extends Activity {
             items[i] = files.get(i).toString();
         }
 
+        // Header row (top of the popup banner): Select all / none.
+        final CheckBox selectAllBox = new CheckBox(this);
+        selectAllBox.setText("Select all (" + files.size() + ")");
+        selectAllBox.setChecked(false);
+        selectAllBox.setPadding(dpPx(16), dpPx(8), dpPx(16), dpPx(8));
+        // Keep the header's own check state in sync with the items so a
+        // manual untick doesn't leave it wrongly checked (and vice versa).
+        // The dialog only exists after create(); capture it then so the
+        // header can refresh the list's checked rows.
+        final boolean[] syncingSelectAll = {false};
+        final AlertDialog[] dialogHolder = new AlertDialog[1];
+        selectAllBox.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton buttonView, boolean isChecked) {
+                if (syncingSelectAll[0]) {
+                    return;
+                }
+                for (int i = 0; i < checked.length; i++) {
+                    checked[i] = isChecked;
+                }
+                AlertDialog dialog = dialogHolder[0];
+                if (dialog != null && dialog.getListView() != null) {
+                    android.widget.ListView listView = dialog.getListView();
+                    for (int i = 0; i < checked.length; i++) {
+                        listView.setItemChecked(i, checked[i]);
+                    }
+                    listView.invalidateViews();
+                }
+            }
+        });
+
+        builder.setView(selectAllBox);
         builder.setMultiChoiceItems(items, checked,
                 new DialogInterface.OnMultiChoiceClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which, boolean isChecked) {
                         if (which >= 0 && which < checked.length) {
                             checked[which] = isChecked;
+                        }
+                        boolean allChecked = checked.length > 0;
+                        for (boolean c : checked) {
+                            if (!c) {
+                                allChecked = false;
+                                break;
+                            }
+                        }
+                        if (selectAllBox.isChecked() != allChecked) {
+                            syncingSelectAll[0] = true;
+                            selectAllBox.setChecked(allChecked);
+                            syncingSelectAll[0] = false;
                         }
                     }
                 });
@@ -1250,7 +1335,14 @@ public class MainActivity extends Activity {
             }
         });
         builder.setNegativeButton("Cancel", null);
-        builder.show();
+        AlertDialog filesDialog = builder.create();
+        dialogHolder[0] = filesDialog;
+        filesDialog.show();
+    }
+
+    private int dpPx(int value) {
+        float scale = getResources().getDisplayMetrics().density;
+        return Math.round(value * scale);
     }
 
     private void downloadFiles(HfRepo repo, List<FileInfo> selected) {
