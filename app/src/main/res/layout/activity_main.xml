@@ -56,45 +56,47 @@
         android:layout_marginBottom="4dp"
         android:padding="2dp" />
 
-    <!-- Tags of the day (populated by fetchDailyTags): top-5 trending task
-         tags per type, frequency-ranked over the top-25 trending repos.
+    <!-- Trending tag dropdowns (populated by fetchDailyTags): one menu per
+         type ("Model - Trending" / "Dataset - Trending") listing every
+         distinct task tag frequency-ranked over the top-100 trending repos.
          Tapping a tag fills the search box and runs the general search.
-         Rows are GONE until data arrives (offline/failed fetch = no rows,
-         no layout change). Each row sits in a HorizontalScrollView: 5 chips
-         overflow the screen width, and a bare LinearLayout squeezes the
-         last chip, wrapping its text into many lines (huge vertical gap).
-         The scroll container keeps one chip-height regardless of overflow. -->
-    <HorizontalScrollView
-        android:id="@+id/modelTagsScroll"
+         The row is GONE until data arrives (offline/failed fetch = no
+         menus, no layout change). Replaces the 5-chip scroller rows. -->
+    <LinearLayout
+        android:id="@+id/trendingRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
         android:layout_marginBottom="4dp"
-        android:scrollbars="none"
-        android:fillViewport="false"
         android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/modelTagsRow"
-            android:layout_width="wrap_content"
+        <Button
+            android:id="@+id/modelTrendingButton"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+            android:layout_weight="1"
+            android:minHeight="0dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textSize="12sp"
+            android:text="@string/trending_models" />
 
-    <HorizontalScrollView
-        android:id="@+id/datasetTagsScroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:scrollbars="none"
-        android:fillViewport="false"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/datasetTagsRow"
-            android:layout_width="wrap_content"
+        <Button
+            android:id="@+id/datasetTrendingButton"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+            android:layout_weight="1"
+            android:minHeight="0dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:textSize="12sp"
+            android:text="@string/trending_datasets"
+            android:layout_marginLeft="4dp" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/tabBar"

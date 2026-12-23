@@ -8,24 +8,24 @@ tokenizer, configs, parquet files — straight to your Downloads folder. Public 
 work with no account or token; add an optional token only for gated
 repos that require it.
 
-![Version](https://img.shields.io/badge/version-0.4.3%2B19-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.4%2B20-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.4.3+19`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.3%2B19)
-> — download `Aetherix-HF-v0.4.3+19.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Current release:** [`v0.4.4+20`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.4%2B20)
+> — download `Aetherix-HF-v0.4.4+20.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
 
-Package: `com.aetherix.hf` · Version: `0.4.3` (`versionCode=19`)
+Package: `com.aetherix.hf` · Version: `0.4.4` (`versionCode=20`)
 
 ## Why use it
 
-- One general search across Hugging Face (models + datasets together, split into Models/Datasets tabs); daily-trending tag buttons above the tabs seed searches; browse downloads, tags, pipeline/task, library, and last-modified metadata.
+- One general search across Hugging Face (models + datasets together, split into Models/Datasets tabs); trending-tag dropdown menus (Model - Trending / Dataset - Trending) above the tabs seed searches; browse downloads, tags, pipeline/task, library, and last-modified metadata.
 - Inspect a model's files and download exactly the files you need — **multi-select** checkboxes enqueue many files at once (sharded models: every shard + config/tokenizer), via Android DownloadManager.
 - Works with **no token** for public models; paste an optional `HF_TOKEN` in Settings only for gated/authenticated access.
 - Single-activity, dependency-light app (one vendored `org.json` jar).
 
 ## Status
 
-- Version: **0.4.3** (`versionCode=19`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`), restore-hardening fixes, and daily-trending tag rows; see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.4.3+19` — `Aetherix-HF-v0.4.3+19.apk` and `Aetherix-HF-v0.4.3+19-source.tar.gz` (SHA-256 in the release `SHA256SUMS`). (`v0.4.0+16`/`v0.4.1+17`/`v0.4.2+18` were local pre-release builds, superseded.)
+- Version: **0.4.4** (`versionCode=20`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`), restore-hardening fixes, and trending-tag dropdown menus; see `module.toml` + `build.json`.
+- Download: GitHub Release `v0.4.4+20` — `Aetherix-HF-v0.4.4+20.apk` and `Aetherix-HF-v0.4.4+20-source.tar.gz` (SHA-256 in the release `SHA256SUMS`). (`v0.4.0+16`/`v0.4.1+17`/`v0.4.2+18`/`v0.4.3+19` were local pre-release builds, superseded.)
 - Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
 - Works on Android 5+ (API 21+) phones with internet; tested on current Samsung devices.
 
@@ -40,7 +40,7 @@ Package: `com.aetherix.hf` · Version: `0.4.3` (`versionCode=19`)
 
 ## Install
 
-1. Download `Aetherix-HF-v0.4.3+19.apk` from the [v0.4.3+19 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.3%2B19) and verify:
+1. Download `Aetherix-HF-v0.4.4+20.apk` from the [v0.4.4+20 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.4%2B20) and verify:
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -72,7 +72,7 @@ On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` whe
 
 ```sh
 sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.4.3+19.apk | head -n 3
+aapt2 dump badging Aetherix-HF-v0.4.4+20.apk | head -n 3
 ```
 
 ## Components
@@ -98,7 +98,7 @@ aapt2 dump badging Aetherix-HF-v0.4.3+19.apk | head -n 3
 | `401` / gated prompt | Repo needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
 | Download fails | Network permission + connectivity; pick a file, not the repo root; retry |
 | Won't install over `v0.02` | Signer changed — uninstall old app first (see Status note) |
-| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.3+ if on an older build |
+| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.4+ if on an older build |
 | GitHub push rejected | Load `github-guardrails` (LatchKey toolkit) — see LatchKey `docs/github-toolkit/07-troubleshooting.md` |
 
 ## License

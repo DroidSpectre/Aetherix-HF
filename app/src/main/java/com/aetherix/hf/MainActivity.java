@@ -89,10 +89,11 @@ public class MainActivity extends Activity {
     private Button tabDatasetsButton;
     private ProgressBar loadingProgress;
     private TextView statusText;
-    private LinearLayout modelTagsRow;
-    private LinearLayout datasetTagsRow;
-    private android.widget.HorizontalScrollView modelTagsScroll;
-    private android.widget.HorizontalScrollView datasetTagsScroll;
+    private LinearLayout trendingRow;
+    private Button modelTrendingButton;
+    private Button datasetTrendingButton;
+    private List<String> modelTrendingTags = new ArrayList<String>();
+    private List<String> datasetTrendingTags = new ArrayList<String>();
 
     private List<HfRepo> modelsList;
     private List<HfRepo> datasetsList;
@@ -381,10 +382,9 @@ public class MainActivity extends Activity {
         tabDatasetsButton = findViewById(R.id.tabDatasets);
         loadingProgress = findViewById(R.id.loadingProgress);
         statusText = findViewById(R.id.statusText);
-        modelTagsRow = findViewById(R.id.modelTagsRow);
-        datasetTagsRow = findViewById(R.id.datasetTagsRow);
-        modelTagsScroll = findViewById(R.id.modelTagsScroll);
-        datasetTagsScroll = findViewById(R.id.datasetTagsScroll);
+        trendingRow = findViewById(R.id.trendingRow);
+        modelTrendingButton = findViewById(R.id.modelTrendingButton);
+        datasetTrendingButton = findViewById(R.id.datasetTrendingButton);
     }
 
     // Apply tab visibility + selected styling + status for the active tab.
@@ -437,17 +437,18 @@ public class MainActivity extends Activity {
         return count + " " + (count == 1 ? singular : pluralForm);
     }
 
-    // --- Tags of the day -------------------------------------------------
+    // --- Trending tag dropdowns -------------------------------------------
     // HF publishes no literal "tags of the day" list. Closest published
     // signal: the trending ranking itself (sort=trendingScore, the same
     // order the /models and /datasets pages default to). We take the top
-    // 25 trending repos per type and frequency-rank their task tags
+    // 100 trending repos per type and frequency-rank their task tags
     // (models: pipeline_tag; datasets: first task_categories: value),
-    // keeping the top 5. Fetched once on launch; any failure leaves the
-    // rows GONE (offline = no rows, no layout change, no error noise).
-    // Tapping a tag fills the search box and runs the general search.
-    private static final int TAGS_PER_ROW = 5;
-    private static final int TRENDING_SAMPLE = 25;
+    // keeping EVERY distinct tag (17 models / 19 datasets today) for the
+    // "Model - Trending" / "Dataset - Trending" dropdown menus. Fetched
+    // once on launch; any failure leaves the row GONE (offline = no menus,
+    // no layout change, no error noise). Tapping a tag fills the search
+    // box and runs the general search. (Replaces the 5-chip scroller rows.)
+    private static final int TRENDING_SAMPLE = 100;
 
     private void fetchDailyTags() {
         executor.execute(new Runnable() {
@@ -458,12 +459,51 @@ public class MainActivity extends Activity {
                 mainHandler.post(new Runnable() {
                     @Override
                     public void run() {
-                        populateTagRow(modelTagsScroll, modelTagsRow, modelTags);
-                        populateTagRow(datasetTagsScroll, datasetTagsRow, datasetTags);
+                        modelTrendingTags = modelTags;
+                        datasetTrendingTags = datasetTags;
+                        updateTrendingRowVisibility();
                     }
                 });
             }
         });
+    }
+
+    private void updateTrendingRowVisibility() {
+        boolean show = trendingRow != null
+                && (!modelTrendingTags.isEmpty() || !datasetTrendingTags.isEmpty());
+        if (trendingRow != null) {
+            trendingRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (modelTrendingButton != null) {
+            modelTrendingButton.setVisibility(
+                    modelTrendingTags.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        if (datasetTrendingButton != null) {
+            datasetTrendingButton.setVisibility(
+                    datasetTrendingTags.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    // Dropdown menu of trending tags; selecting one seeds the search.
+    private void showTrendingMenu(View anchor, final List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return;
+        }
+        android.widget.PopupMenu menu =
+                new android.widget.PopupMenu(this, anchor);
+        for (int i = 0; i < tags.size(); i++) {
+            menu.getMenu().add(android.view.Menu.NONE, i, i, tags.get(i));
+        }
+        menu.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                String tag = tags.get(item.getItemId());
+                searchEdit.setText(tag);
+                performSearch();
+                return true;
+            }
+        });
+        menu.show();
     }
 
     private List<String> fetchTrendingTags(boolean isDataset) {
@@ -511,60 +551,14 @@ public class MainActivity extends Activity {
                     return byCount != 0 ? byCount : a.getKey().compareTo(b.getKey());
                 }
             });
-            for (int i = 0; i < ranked.size() && i < TAGS_PER_ROW; i++) {
+            for (int i = 0; i < ranked.size(); i++) {
                 result.add(ranked.get(i).getKey());
             }
         } catch (Exception ignored) {
-            // Offline / HF down / parse failure: empty row stays GONE.
+            // Offline / HF down / parse failure: empty menu stays hidden.
             return new ArrayList<String>();
         }
         return result;
-    }
-
-    // Visibility lives on the scroll container (the row itself is inside
-    // it); chips are single-line so the container height stays one chip.
-    private void populateTagRow(android.widget.HorizontalScrollView scroll,
-                                LinearLayout row, List<String> tags) {
-        if (scroll == null || row == null || tags == null || tags.isEmpty()) {
-            if (scroll != null) {
-                scroll.setVisibility(View.GONE);
-            }
-            return;
-        }
-        row.removeAllViews();
-        for (int i = 0; i < tags.size(); i++) {
-            final String tag = tags.get(i);
-            Button chip = new Button(this);
-            chip.setText(tag);
-            chip.setTextSize(11);
-            chip.setAllCaps(false);
-            chip.setSingleLine(true);
-            // Font-sized chip: no framework 48dp minimum height.
-            chip.setMinHeight(0);
-            chip.setMinimumHeight(0);
-            chip.setPadding(dp(6), dp(3), dp(6), dp(3));
-            chip.setBackgroundColor(getResources().getColor(R.color.hf_card_background));
-            chip.setTextColor(getResources().getColor(R.color.hf_text_primary));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, i < tags.size() - 1 ? dp(4) : 0, 0);
-            chip.setLayoutParams(lp);
-            chip.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    searchEdit.setText(tag);
-                    performSearch();
-                }
-            });
-            row.addView(chip);
-        }
-        scroll.setVisibility(View.VISIBLE);
-    }
-
-    private int dp(int value) {
-        float scale = getResources().getDisplayMetrics().density;
-        return Math.round(value * scale);
     }
 
     private void setupListeners() {
@@ -611,6 +605,24 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     if (selectedTab != 1) selectTab(1);
+                }
+            });
+        }
+
+        if (modelTrendingButton != null) {
+            modelTrendingButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showTrendingMenu(v, modelTrendingTags);
+                }
+            });
+        }
+
+        if (datasetTrendingButton != null) {
+            datasetTrendingButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showTrendingMenu(v, datasetTrendingTags);
                 }
             });
         }
