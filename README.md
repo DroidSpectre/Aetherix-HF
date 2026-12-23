@@ -1,109 +1,73 @@
 # Aetherix-HF
 
-**A Hugging Face model & dataset downloader for Android — browse, search (general: models + datasets in tabs), and download files on-device.**
-
-**For phone owners who want models (and datasets) on the phone:** Aetherix-HF finds
-Hugging Face models and datasets and downloads the files you pick — all shards,
-tokenizer, configs, parquet files — straight to your Downloads folder. Public repos
-work with no account or token; add an optional token only for gated
-repos that require it.
+**Download AI models and datasets straight to your phone — no computer, no command line, no account needed.**
 
 ![Version](https://img.shields.io/badge/version-0.4.7%2B23-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Current release:** [`v0.4.7+23`](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23)
-> — download `Aetherix-HF-v0.4.7+23.apk` from Releases, verify with `SHA256SUMS`, then follow [Install](#install).
+> **Get it:** download `Aetherix-HF-v0.4.7+23.apk` from the [v0.4.7+23 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
 
-Package: `com.aetherix.hf` · Version: `0.4.7` (`versionCode=23`)
+Package: `com.aetherix.hf` · Version: `0.4.7` (`versionCode=23`) · Works on Android 5.0+ phones with internet.
 
-## Why use it
+## Why you'd want this
 
-- One general search across Hugging Face (models + datasets together, split into Models/Datasets tabs); trending-tag dropdown menus (Model - Trending / Dataset - Trending) above the tabs seed searches; browse downloads, tags, pipeline/task, library, and last-modified metadata.
-- Inspect a model's files and download exactly the files you need — **multi-select** checkboxes enqueue many files at once (sharded models: every shard + config/tokenizer), via Android DownloadManager.
-- Works with **no token** for public models; paste an optional `HF_TOKEN` in Settings only for gated/authenticated access.
-- Single-activity, dependency-light app (one vendored `org.json` jar).
+Hugging Face is where the world's AI models and training datasets live — but getting them onto your phone usually means a computer, a terminal, and a lot of fiddling. Aetherix-HF skips all of that:
 
-## Status
+- **Search once, see both.** Type a word like `squad` or `llama` and get matching **models and datasets** side by side in two tabs.
+- **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it.
+- **See what's trending.** Two dropdowns (**Model - Trending** / **Dataset - Trending**) list the day's trending topics. Tap one and it searches for you.
+- **No account for most things.** Public models and datasets download with no sign-in at all. Only gated/private repos need a free Hugging Face token, which you can add in Settings (stored encrypted on your device).
+- **Files land where you'd expect.** Models go to `Downloads/hf-models/…`, datasets to `Downloads/hf-datasets/…`, keeping their folder structure (nested dataset files stay nested — nothing gets flattened or mixed up).
 
-- Version: **0.4.7** (`versionCode=23`) — adds Datasets tab (general search across models + datasets, nested-path downloads to `hf-datasets/`), restore-hardening fixes, trending-tag dropdown menus, and tap-target/clear/select-all polish; see `module.toml` + `build.json`.
-- Download: GitHub Release `v0.4.7+23` — `Aetherix-HF-v0.4.7+23.apk` and `Aetherix-HF-v0.4.7+23-source.tar.gz` (SHA-256 in the release `SHA256SUMS`). (`v0.4.0+16`–`v0.4.6+22` were local pre-release builds, superseded.)
-- Verified with `sha256sum -c SHA256SUMS` and `aapt2 dump badging`; APK signed with a local debug key (new signer — see Install note).
-- Works on Android 5+ (API 21+) phones with internet; tested on current Samsung devices.
+That's it. Search, tap, check, download. Your phone does the rest.
 
-> **Signer change:** `v0.3.12+15` is signed with a newly generated debug key (previous `Aetherix-HF_v0.02.apk` used an unknown signer). Android will refuse an in-place update over `v0.02` — uninstall the old app first if upgrading.
+## Quick start
 
-## What it does
+1. Download the APK from Releases (link above) and verify it if you wish: `sha256sum -c SHA256SUMS`.
+2. Tap the APK to install (allow installs from your file manager/browser if asked). If an older `v0.02` build is installed, uninstall it first — the signer changed, so Android won't upgrade it in place.
+3. Open Aetherix-HF, type a search, tap a result, check files, tap **Download selected**.
+4. Find your files in **Downloads → `hf-models/`** (models) or **`hf-datasets/`** (datasets). Add a token in Settings only if a download asks for one.
 
-- Searches `huggingface.co/api/models?search=…` **and** `huggingface.co/api/datasets?search=…` in parallel and lists results in Models/Datasets tabs under the status line (`MainActivity` + `ModelsAdapter`).
-- Opens a repo (`/api/models/<id>?blobs=true` or `/api/datasets/<id>?blobs=true`): shows files/sizes; gated/private repos prompt for a token.
-- Downloads via `DownloadManager` to `Downloads/hf-models/<owner>/<repo>/<file>` for models and `Downloads/hf-datasets/<owner>/<repo>/<file>` for datasets (both nested, preserving repo-relative paths); the optional token is sent as `Authorization: Bearer …` on API and resolve/download requests.
-- Settings dialog stores the token AES-256-GCM-encrypted via `TokenStore` (Android Keystore), never displayed after saving; empty Save keeps it, **Clear token** removes it. **Token storage caveat:** it is plaintext at rest (app-private sandbox only — no root/other-app access, but not Keystore-encrypted). Clear it in Settings when done; LatchKey-style Keystore wrapping is a possible future hardening. Never share a token with anyone, and never enter one you did not create for this app.
+## Good to know
 
-## Install
+- **Large downloads use your data plan.** Files download via Android's built-in DownloadManager (with progress notifications). There's no resume for interrupted downloads — if one fails, just tap it again.
+- **Gated repos need a token.** If you see a “Gated repository” prompt, create a free token at huggingface.co → Settings → Access Tokens, paste it in Aetherix-HF Settings once, and you're set. Clear it there any time.
+- **Nothing leaves your phone except to Hugging Face.** No analytics, no tracking, no third-party servers. The app only talks to `huggingface.co`.
+- **It doesn't run models.** Aetherix-HF fetches files; other apps (llama.cpp wrappers, etc.) run them.
 
-1. Download `Aetherix-HF-v0.4.7+23.apk` from the [v0.4.7+23 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.7%2B23) and verify:
+## Troubleshooting
 
-   ```sh
-   sha256sum -c SHA256SUMS
-   ```
+| Problem | Fix |
+|---|---|
+| “Gated repository” / `401` | That repo needs a token — add one in Settings (see above) |
+| Download failed | Check your connection, then re-tap the file. “Insufficient space” means free up storage first |
+| Won't install over an old build | Uninstall the old app first (signer changed back in `v0.02`) |
+| Nothing found for a search | Try a shorter or different word — e.g. `bert` instead of a full repo name |
 
-2. Tap the APK in the file manager (allow installs from that source). If `v0.02` is installed, uninstall it first (signer changed).
-3. Open Aetherix-HF, search a model, pick a file to download. Add an `HF_TOKEN` in Settings only if a model requires authentication.
+## For developers
 
-Requires internet. No account needed for public models.
+Aetherix-HF is a small, dependency-light Android app (single activity, one vendored `org.json` jar, no Gradle). It searches `huggingface.co/api/models` and `/api/datasets`, opens repos via `?blobs=true`, and downloads selected files through `DownloadManager` with optional Bearer-token auth. The token is stored AES-256-GCM-encrypted via the Android Keystore (`TokenStore`).
 
-## For developers: building from source
-
-Ported to the reusable no-Gradle pipeline (LatchKey `docs/build-pipeline/`):
+Build with the reusable no-Gradle pipeline (see `build.json`):
 
 ```sh
 git clone https://github.com/DroidSpectre/Aetherix-HF.git
 cd Aetherix-HF
-# fetch org.json into libs/ if missing (see NOTICE), create your own keystore:
-#   curl -sL https://repo1.maven.org/maven2/org/json/json/20250517/json-20250517.jar -o libs/json-20250517.jar
+curl -sL https://repo1.maven.org/maven2/org/json/json/20250517/json-20250517.jar -o libs/json-20250517.jar
 keytool -genkeypair -keystore aetherix-hf.keystore -alias aetherix-hf -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Aetherix HF, O=Aetherix, C=US" -storepass <choose-one>
 bash /path/to/Latchkey/docs/build-pipeline/build-apk.sh --config build.json
 ```
 
-`build.json` carries versions/paths/signing; `app/module.toml` remains as the legacy CodeAssist config (keep stamps in sync: `module.toml` ↔ `AndroidManifest.xml` ↔ `build.json`). Toolchain (JDK 17, Android SDK 35+, build-tools) is fetched per the pipeline `fetch-tools.sh` guide, never bundled. `org.json:20250517` is vendored in `libs/` (SHA-256 pinned in `NOTICE` history; re-fetch verifies via Maven Central).
-
-On-device publish defaults to `/sdcard/Download/Aetherix-HF/releases/<tag>/` when present.
-
-## Verify
-
-```sh
-sha256sum -c SHA256SUMS   # inside the release directory
-aapt2 dump badging Aetherix-HF-v0.4.7+23.apk | head -n 3
-```
+Keep version stamps in sync (`app/module.toml` ↔ `AndroidManifest.xml` ↔ `build.json`) and bump them for every new set of bytes — never reuse a published version.
 
 ## Components
 
 | Piece | Path | Purpose |
 |---|---|---|
-| UI/logic | `MainActivity.java` | Search, model detail, downloads, token settings |
-| Models | `HfRepo.java`, `ModelsAdapter.java`, `FileInfo.java` | Metadata + list rendering |
-| Legacy config | `app/module.toml` | CodeAssist module (kept in sync with `build.json`) |
-| Build | `build.json` + reusable `build-apk.sh` | No-Gradle pipeline (see above) |
-
-## Security model
-
-- Token-optional design: anonymous by default; `Bearer` header only when you set a token.
-- Token at rest AES-256-GCM encrypted with an Android-Keystore key (`TokenStore`, legacy plaintext migrated on first read); never pre-filled in the Settings dialog. No analytics, no third-party tracking, no server of our own — traffic goes only to `huggingface.co` (URL allowlist + `usesCleartextTraffic=false`; `allowBackup=false`).
-- `allowBackup` defaults apply (check manifest before enabling backup of prefs); downloads land in shared storage via DownloadManager.
-- Debug-key signing for manual installs; use a dedicated release key before wider distribution.
-
-## Troubleshooting
-
-| Symptom | Check |
-|---|---|
-| `401` / gated prompt | Repo needs auth — set `HF_TOKEN` in Settings (create one at huggingface.co → Settings → Access Tokens) |
-| Download fails | Network permission + connectivity; pick a file, not the repo root; retry |
-| Won't install over `v0.02` | Signer changed — uninstall old app first (see Status note) |
-| Dataset file lands in wrong folder / 401 | Datasets resolve under `/datasets/` and download to `Downloads/hf-datasets/…` — update to v0.4.7+ if on an older build |
-| GitHub push rejected | Load `github-guardrails` (LatchKey toolkit) — see LatchKey `docs/github-toolkit/07-troubleshooting.md` |
+| UI/logic | `MainActivity.java` | Search (models + datasets), tabs, trending menus, file picker, downloads, settings |
+| Data | `HfRepo.java`, `ModelsAdapter.java`, `FileInfo.java` | Repo metadata + list rendering |
+| Token storage | `TokenStore.java` | AES-256-GCM Keystore-encrypted token |
+| Build | `build.json` + reusable `build-apk.sh` | No-Gradle pipeline (JDK 17, Android SDK 35+) |
 
 ## License
 
-Apache License 2.0 — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
-Copyright 2026 Droid Spectre and Aetherix-HF contributors; the `NOTICE`
-carries the citation, human-contribution statement, and AI-assistance
-disclosure. `org.json` keeps its upstream license (see `NOTICE`).
+Apache License 2.0 — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Copyright 2026 Droid Spectre and Aetherix-HF contributors; `NOTICE` carries the citation and AI-assistance disclosure. The vendored `org.json` jar keeps its upstream license (see `NOTICE`).
