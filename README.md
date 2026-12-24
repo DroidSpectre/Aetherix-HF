@@ -34,6 +34,10 @@ That's it. Search, tap, check, download. Your phone does the rest.
 |---|---|
 | ![Model trending menu](docs/screenshots/03-model-trending-menu.jpg) ![Dataset trending menu](docs/screenshots/04-dataset-trending-menu.jpg) | ![Settings token dialog](docs/screenshots/07-settings-token.jpg) |
 
+| Top downloads, one tap away | |
+|---|---|
+| ![Top buttons row](docs/screenshots/08-top-buttons.jpg) | |
+
 
 ## Quick start
 
