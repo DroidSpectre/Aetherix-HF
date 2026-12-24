@@ -20,6 +20,21 @@ Hugging Face is where the world's AI models and training datasets live — but g
 
 That's it. Search, tap, check, download. Your phone does the rest.
 
+## See it in action
+
+| Search both tabs at once | Pick files, see sizes |
+|---|---|
+| ![Models search results](docs/screenshots/01-models-search.jpg) | ![File picker with sizes and filter presets](docs/screenshots/06-model-file-picker.jpg) |
+
+| Datasets alongside models | Filter by file type |
+|---|---|
+| ![Datasets search results](docs/screenshots/02-datasets-search.jpg) | ![Dataset file picker, paged parquet files](docs/screenshots/05-dataset-file-picker.jpg) |
+
+| Trending topics on tap | Optional token for gated repos |
+|---|---|
+| ![Model trending menu](docs/screenshots/03-model-trending-menu.jpg) ![Dataset trending menu](docs/screenshots/04-dataset-trending-menu.jpg) | ![Settings token dialog](docs/screenshots/07-settings-token.jpg) |
+
+
 ## Quick start
 
 1. Download the APK from Releases (link above) and verify it if you wish: `sha256sum -c SHA256SUMS`.
