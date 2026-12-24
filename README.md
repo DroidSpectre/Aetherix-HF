@@ -2,11 +2,11 @@
 
 **Download AI models and datasets straight to your phone — no computer, no command line, no account needed.**
 
-![Version](https://img.shields.io/badge/version-0.4.12%2B28-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.13%2B29-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Get it:** download `Aetherix-HF-v0.4.12+28.apk` from the [v0.4.12+28 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.12%2B28), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
+> **Get it:** download `Aetherix-HF-v0.4.13+29.apk` from the [v0.4.13+29 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.13%2B29), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
 
-Package: `com.aetherix.hf` · Version: `0.4.12` (`versionCode=28`) · Works on Android 5.0+ phones with internet.
+Package: `com.aetherix.hf` · Version: `0.4.13` (`versionCode=29`) · Works on Android 5.0+ phones with internet.
 
 ## Why you'd want this
 

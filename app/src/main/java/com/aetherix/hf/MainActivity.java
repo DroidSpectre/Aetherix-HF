@@ -1606,15 +1606,23 @@ public class MainActivity extends Activity {
         container.setOrientation(LinearLayout.VERTICAL);
 
         final TextView titleView = new TextView(this);
-        titleView.setText(model.getId() + "  ·  Showing "
-                + Math.min(PICKER_PAGE_SIZE, visibleIndices.size())
-                + " of " + totalFiles + " files");
+        titleView.setText(model.getId());
         titleView.setTextSize(16);
         titleView.setSingleLine(true);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         titleView.setTextColor(getResources().getColor(R.color.hf_text_primary));
-        titleView.setPadding(dpPx(16), dpPx(12), dpPx(16), dpPx(4));
+        titleView.setPadding(dpPx(16), dpPx(12), dpPx(16), dpPx(2));
         container.addView(titleView);
+
+        // Counts on their OWN line (never crammed onto the title line,
+        // where single-line ellipsis smushed them into garbage).
+        final TextView countsView = new TextView(this);
+        countsView.setTextSize(13);
+        countsView.setSingleLine(true);
+        countsView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        countsView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
+        countsView.setPadding(dpPx(16), 0, dpPx(16), dpPx(4));
+        container.addView(countsView);
 
         // Header row: Select-all checkbox + live total of selected sizes
         // on the same line (e.g. "Select all (63)  ·  12.4 GB"). Select-all
@@ -1691,11 +1699,15 @@ public class MainActivity extends Activity {
                             + formatByteSize(total));
                     selectedTotalView.setVisibility(View.VISIBLE);
                 }
-                titleView.setText(model.getId() + "  \u00b7  "
-                        + (activePreset[0] == 0 ? "" : presetLabels[activePreset[0]] + ": ")
-                        + pageSliceRef[0].size() + " shown of " + visibleIndices.size()
-                        + " matching (" + totalFiles + " loaded"
-                        + (truncated ? " of " + repoTotal + " in repo)" : ")"));
+                int shownFrom = visibleIndices.isEmpty() ? 0
+                        : currentPage[0] * PICKER_PAGE_SIZE + 1;
+                int shownTo = Math.min(visibleIndices.size(),
+                        (currentPage[0] + 1) * PICKER_PAGE_SIZE);
+                countsView.setText((activePreset[0] == 0 ? "" : presetLabels[activePreset[0]] + ": ")
+                        + "showing " + shownFrom + "\u2013" + shownTo
+                        + " of " + visibleIndices.size() + " matching"
+                        + " \u00b7 " + totalFiles + " loaded"
+                        + (truncated ? " of " + repoTotal + " in repo" : ""));
                 if (pickerAdapterRef != null) {
                     pickerAdapterRef.notifyDataSetChanged();
                 }
@@ -1791,27 +1803,35 @@ public class MainActivity extends Activity {
         fileListView.setLayoutParams(listParams);
         container.addView(fileListView);
 
-        // Pager row: Prev | "Page n of m · Showing a–b of N" | Next.
+        // Pager: info line on its OWN row above the buttons (Prev | Next).
+        // The info text squeezed between the buttons ellipsized into
+        // garbage ("Page 1 of 19...50"); full-width line never truncates.
         // Hidden entirely when everything fits on one page.
+        final LinearLayout pagerInfoRow = new LinearLayout(this);
+        pagerInfoRow.setOrientation(LinearLayout.VERTICAL);
+        pagerInfoRow.setPadding(dpPx(12), dpPx(4), dpPx(12), 0);
+        final TextView pageInfoView = new TextView(this);
+        pageInfoView.setTextSize(12);
+        pageInfoView.setSingleLine(true);
+        pageInfoView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        pageInfoView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
+        pageInfoView.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        pagerInfoRow.addView(pageInfoView);
+        container.addView(pagerInfoRow);
+
         final LinearLayout pagerRow = new LinearLayout(this);
         pagerRow.setOrientation(LinearLayout.HORIZONTAL);
-        pagerRow.setPadding(dpPx(12), dpPx(4), dpPx(12), dpPx(6));
+        pagerRow.setPadding(dpPx(12), dpPx(2), dpPx(12), dpPx(6));
         final Button prevButton = new Button(this);
-        prevButton.setText("‹ Prev");
+        prevButton.setText("\u2039 Prev");
         prevButton.setTextSize(12);
         prevButton.setAllCaps(false);
         prevButton.setSingleLine(true);
         prevButton.setMinHeight(0);
         prevButton.setMinimumHeight(0);
         prevButton.setPadding(dpPx(10), dpPx(4), dpPx(10), dpPx(4));
-        final TextView pageInfoView = new TextView(this);
-        pageInfoView.setTextSize(12);
-        pageInfoView.setSingleLine(true);
-        pageInfoView.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        pageInfoView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
-        pageInfoView.setGravity(android.view.Gravity.CENTER);
         final Button nextButton = new Button(this);
-        nextButton.setText("Next ›");
+        nextButton.setText("Next \u203a");
         nextButton.setTextSize(12);
         nextButton.setAllCaps(false);
         nextButton.setSingleLine(true);
@@ -1819,16 +1839,14 @@ public class MainActivity extends Activity {
         nextButton.setMinimumHeight(0);
         nextButton.setPadding(dpPx(10), dpPx(4), dpPx(10), dpPx(4));
         LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        prevLp.setMargins(0, 0, dpPx(4), 0);
+        nextLp.setMargins(dpPx(4), 0, 0, 0);
         prevButton.setLayoutParams(prevLp);
-        pageInfoView.setLayoutParams(infoLp);
         nextButton.setLayoutParams(nextLp);
         pagerRow.addView(prevButton);
-        pagerRow.addView(pageInfoView);
         pagerRow.addView(nextButton);
         container.addView(pagerRow);
 
@@ -1840,6 +1858,7 @@ public class MainActivity extends Activity {
                         : (totalVisible + PICKER_PAGE_SIZE - 1) / PICKER_PAGE_SIZE;
                 boolean multiPage = pages > 1;
                 pagerRow.setVisibility(multiPage ? View.VISIBLE : View.GONE);
+                pagerInfoRow.setVisibility(multiPage ? View.VISIBLE : View.GONE);
                 prevButton.setEnabled(currentPage[0] > 0);
                 nextButton.setEnabled(currentPage[0] < pages - 1);
                 int from = totalVisible == 0 ? 0 : currentPage[0] * PICKER_PAGE_SIZE + 1;
