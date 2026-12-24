@@ -13,7 +13,7 @@ Package: `com.aetherix.hf` · Version: `0.4.14` (`versionCode=30`) · Works on A
 Hugging Face is where the world's AI models and training datasets live — but getting them onto your phone usually means a computer, a terminal, and a lot of fiddling. Aetherix-HF skips all of that:
 
 - **Search once, see both.** Type a word like `squad` or `llama` and get matching **models and datasets** side by side in two tabs.
-- **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it. Preset buttons (**Weights / Data / Configs / Images**) filter the view to one file type (tap again to show all; your checks survive filtering), files are paged 250 at a time with explicit counts (title, pager, and the Select-page label all state their scope), and the status line shows live progress and speed while downloading. Very large repos show the first 5,000 files with a banner stating the true total and how to fetch the rest.
+- **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it. Preset buttons (**Weights / Data / Configs / Images**) filter the view to one file type (tap again to show all; your checks survive filtering), files are paged 250 at a time with explicit counts (title lines, pager, and the Select-page label each state their scope), and the status line shows live progress and speed while downloading. Very large repos show the first 5,000 files with a banner stating the true total and how to fetch the rest.
 - **See what's trending.** Two dropdowns (**Model - Trending** / **Dataset - Trending**) list the day's trending topics. Tap one and it searches for you.
 - **No account for most things.** Public models and datasets download with no sign-in at all. Only gated/private repos need a free Hugging Face token, which you can add in Settings (stored encrypted on your device).
 - **Files land where you'd expect.** Models go to `Downloads/hf-models/…`, datasets to `Downloads/hf-datasets/…`, keeping their folder structure (nested dataset files stay nested — nothing gets flattened or mixed up).
@@ -60,7 +60,7 @@ That's it. Search, tap, check, download. Your phone does the rest.
 
 ## For developers
 
-Aetherix-HF is a small, dependency-light Android app (single activity, one vendored `org.json` jar, no Gradle). It searches `huggingface.co/api/models` and `/api/datasets`, opens repos via `?blobs=true`, and downloads selected files through `DownloadManager` with optional Bearer-token auth. The token is stored AES-256-GCM-encrypted via the Android Keystore (`TokenStore`).
+Aetherix-HF is a small, dependency-light Android app (single activity, one vendored `org.json` jar, no Gradle). It searches `huggingface.co/api/models` and `/api/datasets`, streams repo details via `?blobs=true` (`JsonReader`, capped at 5,000 siblings with true totals), and downloads selected files through `DownloadManager` (with live byte/progress polling) with optional Bearer-token auth. The token is stored AES-256-GCM-encrypted via the Android Keystore (`TokenStore`).
 
 Build with the reusable no-Gradle pipeline (see `build.json`):
 
