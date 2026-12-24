@@ -8,6 +8,8 @@
     <string name="tab_datasets">Datasets</string>
     <string name="trending_models">Model - Trending ▾</string>
     <string name="trending_datasets">Dataset - Trending ▾</string>
+    <string name="top_models">Model - Top ▾</string>
+    <string name="top_datasets">Dataset - Top ▾</string>
     <string name="action_settings">Settings</string>
     <string name="no_models_found">No models found</string>
     <string name="loading">Loading...</string>

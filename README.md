@@ -2,11 +2,11 @@
 
 **Download AI models and datasets straight to your phone — no computer, no command line, no account needed.**
 
-![Version](https://img.shields.io/badge/version-0.4.14%2B30-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-0.4.15%2B31-blue) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
-> **Get it:** download `Aetherix-HF-v0.4.14+30.apk` from the [v0.4.14+30 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.14%2B30), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
+> **Get it:** download `Aetherix-HF-v0.4.15+31.apk` from the [v0.4.15+31 Release](https://github.com/DroidSpectre/Aetherix-HF/releases/tag/v0.4.15%2B31), then tap the file to install. (Verify first with `sha256sum -c SHA256SUMS` if you like — harmless, takes a second.)
 
-Package: `com.aetherix.hf` · Version: `0.4.14` (`versionCode=30`) · Works on Android 5.0+ phones with internet.
+Package: `com.aetherix.hf` · Version: `0.4.15` (`versionCode=31`) · Works on Android 5.0+ phones with internet.
 
 ## Why you'd want this
 
@@ -14,7 +14,7 @@ Hugging Face is where the world's AI models and training datasets live — but g
 
 - **Search once, see both.** Type a word like `squad` or `llama` and get matching **models and datasets** side by side in two tabs.
 - **Pick exactly the files you need.** Tap a result to see its files with sizes, check the ones you want (or hit **Select all**, which also shows the total download size), and they download in the background — sharded models, tokenizers, configs, dataset parquet files, all of it. Preset buttons (**Weights / Data / Configs / Images**) filter the view to one file type (tap again to show all; your checks survive filtering), files are paged 250 at a time with explicit counts (title lines, pager, and the Select-page label each state their scope), and the status line shows live progress and speed while downloading. Very large repos show the first 5,000 files with a banner stating the true total and how to fetch the rest.
-- **See what's trending.** Two dropdowns (**Model - Trending** / **Dataset - Trending**) list the day's trending topics. Tap one and it searches for you.
+- **See what's trending — and what's proven.** Two dropdowns (**Model - Trending** / **Dataset - Trending**) list the day's trending topics (tap one and it searches for you), and two more (**Model - Top** / **Dataset - Top**) list the most-downloaded repos — tap one and its files open right away.
 - **No account for most things.** Public models and datasets download with no sign-in at all. Only gated/private repos need a free Hugging Face token, which you can add in Settings (stored encrypted on your device).
 - **Files land where you'd expect.** Models go to `Downloads/hf-models/…`, datasets to `Downloads/hf-datasets/…`, keeping their folder structure (nested dataset files stay nested — nothing gets flattened or mixed up).
 

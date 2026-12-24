@@ -120,6 +120,46 @@
             android:layout_marginLeft="4dp" />
     </LinearLayout>
 
+    <!-- Top-downloaded repos (populated by fetchTopRepos): one menu per
+         type ("Model - Top" / "Dataset - Top") listing the top 25 by
+         downloads. Tapping a repo opens its file picker directly.
+         The row is GONE until data arrives (fail-silent like trending). -->
+    <LinearLayout
+        android:id="@+id/topRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="4dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/modelTopButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="44dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:textSize="12sp"
+            android:text="@string/top_models" />
+
+        <Button
+            android:id="@+id/datasetTopButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="44dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:textSize="12sp"
+            android:text="@string/top_datasets"
+            android:layout_marginLeft="4dp" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/tabBar"
         android:layout_width="match_parent"

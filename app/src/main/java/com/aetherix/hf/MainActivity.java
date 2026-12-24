@@ -101,6 +101,11 @@ public class MainActivity extends Activity {
     private Button datasetTrendingButton;
     private List<String> modelTrendingTags = new ArrayList<String>();
     private List<String> datasetTrendingTags = new ArrayList<String>();
+    private LinearLayout topRow;
+    private Button modelTopButton;
+    private Button datasetTopButton;
+    private List<HfRepo> modelTopRepos = new ArrayList<HfRepo>();
+    private List<HfRepo> datasetTopRepos = new ArrayList<HfRepo>();
 
     private List<HfRepo> modelsList;
     private List<HfRepo> datasetsList;
@@ -173,6 +178,7 @@ public class MainActivity extends Activity {
         initializeViews();
         setupListeners();
         fetchDailyTags();
+        fetchTopRepos();
 
         modelsList = new ArrayList<HfRepo>();
         datasetsList = new ArrayList<HfRepo>();
@@ -411,6 +417,9 @@ public class MainActivity extends Activity {
         trendingRow = findViewById(R.id.trendingRow);
         modelTrendingButton = findViewById(R.id.modelTrendingButton);
         datasetTrendingButton = findViewById(R.id.datasetTrendingButton);
+        topRow = findViewById(R.id.topRow);
+        modelTopButton = findViewById(R.id.modelTopButton);
+        datasetTopButton = findViewById(R.id.datasetTopButton);
     }
 
     // Apply tab visibility + selected styling + status for the active tab.
@@ -508,6 +517,80 @@ public class MainActivity extends Activity {
             datasetTrendingButton.setVisibility(
                     datasetTrendingTags.isEmpty() ? View.GONE : View.VISIBLE);
         }
+    }
+
+    // --- Top repos dropdowns ---------------------------------------------
+    // Top-25 most-downloaded per type (sort=downloads, no query; same parse
+    // as search). Tapping a repo opens its file picker directly. Fetched
+    // once on launch with trending tags; any failure hides that button
+    // (offline = no menus, no error noise). Spec:
+    // docs/superpowers/specs/2026-12-24-aetherix-hf-top-repos-design.md
+    private void fetchTopRepos() {
+        executor.execute(new Runnable() {
+            @Override
+            public void run() {
+                final List<HfRepo> models = fetchTopList(HfRepo.RepoType.MODEL);
+                final List<HfRepo> datasets = fetchTopList(HfRepo.RepoType.DATASET);
+                mainHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        modelTopRepos = models;
+                        datasetTopRepos = datasets;
+                        updateTopRowVisibility();
+                    }
+                });
+            }
+        });
+    }
+
+    private List<HfRepo> fetchTopList(HfRepo.RepoType type) {
+        try {
+            SearchResult result = searchRepos("", type);
+            if (result.errorMessage != null || result.rateLimited) {
+                return new ArrayList<HfRepo>();
+            }
+            return result.repos;
+        } catch (Exception ignored) {
+            return new ArrayList<HfRepo>();
+        }
+    }
+
+    private void updateTopRowVisibility() {
+        boolean show = topRow != null
+                && (!modelTopRepos.isEmpty() || !datasetTopRepos.isEmpty());
+        if (topRow != null) {
+            topRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (modelTopButton != null) {
+            modelTopButton.setVisibility(
+                    modelTopRepos.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        if (datasetTopButton != null) {
+            datasetTopButton.setVisibility(
+                    datasetTopRepos.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    // Dropdown menu of top repos; selecting one opens its file picker.
+    private void showTopMenu(View anchor, final List<HfRepo> repos) {
+        if (repos == null || repos.isEmpty()) {
+            return;
+        }
+        android.widget.PopupMenu menu =
+                new android.widget.PopupMenu(this, anchor);
+        for (int i = 0; i < repos.size(); i++) {
+            HfRepo repo = repos.get(i);
+            menu.getMenu().add(android.view.Menu.NONE, i, i,
+                    repo.getId() + " \u00b7 " + repo.getFormattedDownloads() + " downloads");
+        }
+        menu.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                fetchModelFiles(repos.get(item.getItemId()));
+                return true;
+            }
+        });
+        menu.show();
     }
 
     // Dropdown menu of trending tags; selecting one seeds the search.
@@ -676,6 +759,24 @@ public class MainActivity extends Activity {
                 @Override
                 public void onClick(View v) {
                     showTrendingMenu(v, datasetTrendingTags);
+                }
+            });
+        }
+
+        if (modelTopButton != null) {
+            modelTopButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showTopMenu(v, modelTopRepos);
+                }
+            });
+        }
+
+        if (datasetTopButton != null) {
+            datasetTopButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showTopMenu(v, datasetTopRepos);
                 }
             });
         }
@@ -857,10 +958,11 @@ public class MainActivity extends Activity {
         boolean isDataset = type == HfRepo.RepoType.DATASET;
         String path = isDataset ? "datasets" : "models";
 
-        ApiResponse response = makeApiRequest(
-            "https://huggingface.co/api/" + path + "?search=" + Uri.encode(query) +
-            "&sort=downloads&direction=-1&limit=" + SEARCH_LIMIT, "GET", null
-        );
+        // Empty query = top-list (no search= param); sort/limit identical.
+        String listUrl = "https://huggingface.co/api/" + path + "?"
+                + (TextUtils.isEmpty(query) ? "" : "search=" + Uri.encode(query) + "&")
+                + "sort=downloads&direction=-1&limit=" + SEARCH_LIMIT;
+        ApiResponse response = makeApiRequest(listUrl, "GET", null);
 
         if (response.statusCode == 429) {
             result.rateLimited = true;
