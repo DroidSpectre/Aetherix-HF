@@ -1624,6 +1624,17 @@ public class MainActivity extends Activity {
         countsView.setPadding(dpPx(16), 0, dpPx(16), dpPx(4));
         container.addView(countsView);
 
+        // Loaded-vs-repo line: own line, visible ONLY when truncated
+        // (normal repos fit counts on one line; giant ones split).
+        final TextView loadedView = new TextView(this);
+        loadedView.setTextSize(13);
+        loadedView.setSingleLine(true);
+        loadedView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        loadedView.setTextColor(getResources().getColor(R.color.hf_text_secondary));
+        loadedView.setPadding(dpPx(16), 0, dpPx(16), dpPx(4));
+        loadedView.setVisibility(truncated ? View.VISIBLE : View.GONE);
+        container.addView(loadedView);
+
         // Header row: Select-all checkbox + live total of selected sizes
         // on the same line (e.g. "Select all (63)  ·  12.4 GB"). Select-all
         // checks the CURRENT PAGE's visible files (label states it on big
@@ -1706,8 +1717,9 @@ public class MainActivity extends Activity {
                 countsView.setText((activePreset[0] == 0 ? "" : presetLabels[activePreset[0]] + ": ")
                         + "showing " + shownFrom + "\u2013" + shownTo
                         + " of " + visibleIndices.size() + " matching"
-                        + " \u00b7 " + totalFiles + " loaded"
-                        + (truncated ? " of " + repoTotal + " in repo" : ""));
+                        + (truncated ? "" : " \u00b7 " + totalFiles + " loaded"));
+                loadedView.setText(truncated
+                        ? totalFiles + " loaded of " + repoTotal + " in repo" : "");
                 if (pickerAdapterRef != null) {
                     pickerAdapterRef.notifyDataSetChanged();
                 }
